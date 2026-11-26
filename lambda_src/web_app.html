@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Peminjaman Komponen Laboratorium</title>
+<style>
+:root{--ink:#18303a;--muted:#536a72;--bg:#f1f5f2;--paper:#fff;--line:#d7e1dc;--green:#145448;--mint:#e4f4e9;--coral:#9a402d;--gold:#715013}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+header{background:#123b35;color:#fff}
+.shell{max-width:1184px;margin:auto;padding-inline:clamp(1rem,4vw,2rem)}
+.top{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.brand{display:flex;align-items:center;gap:.75rem;font-weight:750;letter-spacing:.015em}
+.mark{width:35px;height:35px;border:1px solid #67a191;border-radius:9px;display:grid;place-items:center;color:#bdeed1;font-size:21px}
+main{padding-top:clamp(1.3rem,4vw,3.2rem);padding-bottom:2rem}
+h1,h2,p{margin:0} h1{font-size:clamp(1.9rem,4vw,3rem);line-height:1.13;letter-spacing:-.045em}
+h2{font-size:1.15rem;line-height:1.25}
+.intro p,.card p,.hint{color:var(--muted);margin-top:.45rem}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:1.25rem;min-width:0}
+.login{max-width:440px;margin-top:1.65rem}
+.grid{display:grid;grid-template-columns:315px minmax(0,1fr);gap:1.25rem;align-items:start}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85rem;margin:1.45rem 0 1.25rem}
+.stats .card{padding:.8rem 1rem} .stats strong{display:block;font-size:1.65rem}
+.stats span{color:var(--muted);font-weight:650}
+label{display:block;color:var(--ink);font-size:.88rem;font-weight:670}
+input,select,button{font:inherit}
+input,select{display:block;width:100%;border:1px solid #b6cac2;border-radius:8px;background:#fff;color:var(--ink);padding:.56rem .65rem;margin-top:.24rem;min-height:40px}
+form{display:grid;gap:.84rem;margin-top:1rem}
+button{cursor:pointer;border:1px solid transparent;border-radius:8px;padding:.54rem .78rem;min-height:40px;background:var(--green);color:#fff;font-weight:670}
+button.secondary{background:#eff5f1;color:var(--ink);border-color:#cbdad1}
+header button.secondary{background:#254f45;color:#fff;border-color:#578277}
+button.danger{background:#fff2ed;color:var(--coral);border-color:#efd2c9}
+button:disabled{opacity:.56;cursor:wait}
+:focus-visible{outline:3px solid #318049;outline-offset:3px}
+.filters{display:grid;grid-template-columns:minmax(130px,1fr) minmax(136px,.68fr);gap:.65rem;margin:1rem 0}
+.actions{display:flex;flex-wrap:wrap;gap:.35rem}
+.actions button{font-size:.79rem;min-height:33px;padding:.32rem .5rem}
+.scroller{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.87rem;min-width:610px}
+th,td{text-align:left;padding:.62rem .48rem;border-bottom:1px solid #e5ece8;vertical-align:top}
+th{color:#455d65;background:#f4f8f5;font-size:.78rem;letter-spacing:.02em}
+td small{display:block;color:var(--muted);margin-top:.17rem;overflow-wrap:anywhere}
+.badge{display:inline-block;font-weight:720;font-size:.75rem;border-radius:999px;padding:.16rem .5rem;background:var(--mint);color:#215a36;white-space:nowrap}
+.badge[data-status="Terlambat"]{background:#fbe7de;color:var(--coral)}
+.badge[data-status="Dikembalikan"]{background:#e8edf0;color:#36535f}
+.notice{margin:.85rem 0;padding:.65rem .8rem;border-radius:8px;background:var(--mint);color:#215a36}
+.notice.error{background:#fbe7de;color:var(--coral)}
+.empty{padding:1rem 0;color:var(--muted)}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.form-card{max-width:none}}
+@media(max-width:470px){.top{min-height:64px}.stats{gap:.4rem}.stats .card{padding:.55rem}.stats span{font-size:.75rem}.filters{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="shell top">
+  <div class="brand"><span class="mark" aria-hidden="true">▦</span> Peminjaman Lab</div>
+  <button type="button" id="logout" class="secondary" hidden>Keluar</button>
+</div></header>
+<main class="shell">
+  <section class="intro">
+    <h1>Peminjaman Komponen Laboratorium</h1>
+    <p>Catat peminjaman, periksa tenggat, dan konfirmasi pengembalian komponen.</p>
+  </section>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+  <section id="login" class="card login">
+    <h2>Akses petugas</h2>
+    <p>Masukkan kode akses yang diberikan pengelola sistem.</p>
+    <form id="login-form">
+      <label>Kode akses <input id="access" type="password" autocomplete="off" required></label>
+      <button type="submit">Masuk</button>
+    </form>
+  </section>
+  <section id="dashboard" hidden>
+    <div class="stats" aria-label="Ringkasan transaksi">
+      <div class="card"><span>Sedang dipinjam</span><strong id="active-count">0</strong></div>
+      <div class="card"><span>Terlambat</span><strong id="late-count">0</strong></div>
+      <div class="card"><span>Dikembalikan</span><strong id="done-count">0</strong></div>
+    </div>
+    <div class="grid">
+      <section class="card form-card" aria-labelledby="form-title">
+        <h2 id="form-title">Catat peminjaman</h2>
+        <p>Tenggat diisi dalam waktu WIB.</p>
+        <form id="loan-form">
+          <label>Kode komponen <input id="code" required maxlength="40" pattern="[A-Za-z0-9\-]+" placeholder="ESP32-003"></label>
+          <label>Nama peminjam <input id="borrower" required maxlength="100"></label>
+          <label>Email peminjam <input id="email" required type="email" maxlength="254"></label>
+          <label>Batas kembali (WIB) <input id="deadline" required type="datetime-local" step="60"></label>
+          <div class="actions">
+            <button type="submit" id="save">Simpan peminjaman</button>
+            <button type="button" id="cancel" class="secondary" hidden>Batal</button>
+          </div>
+        </form>
+      </section>
+      <section class="card" aria-labelledby="list-title">
+        <h2 id="list-title">Daftar peminjaman</h2>
+        <div class="filters">
+          <label>Cari kode atau nama <input id="search" type="search" placeholder="Cari transaksi"></label>
+          <label>Status <select id="filter">
+            <option value="">Semua status</option><option>Aktif</option><option>Terlambat</option><option>Dikembalikan</option>
+          </select></label>
+        </div>
+        <div class="scroller" role="region" aria-label="Tabel peminjaman" tabindex="0">
+          <table><thead><tr><th scope="col">Peminjaman</th><th scope="col">Tenggat WIB</th><th scope="col">Status</th><th scope="col">Pengingat</th><th scope="col">Tindakan</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+        <p id="empty" class="empty" hidden>Belum ada transaksi yang cocok.</p>
+        <button id="refresh" class="secondary" type="button">Muat ulang data</button>
+      </section>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = (id) => document.getElementById(id);
+const basePath = location.pathname.replace(/\/$/, "");
+const listUrl = basePath + "/peminjaman";
+const time = new Intl.DateTimeFormat("id-ID", {dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Jakarta"});
+const wibInput = new Intl.DateTimeFormat("sv-SE", {
+  year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jakarta"
+});
+let token = "";
+let loans = [];
+let editing = null;
+let busy = false;
+const show = (id, visible) => { byId(id).hidden = !visible; };
+
+function message(text, isError=false) {
+  const notice = byId("notice");
+  notice.textContent = text;
+  notice.classList.toggle("error", isError);
+  notice.hidden = !text;
+}
+
+async function api(method, id, data) {
+  const headers = {Authorization:"Bearer " + token};
+  if (data) headers["Content-Type"] = "application/json";
+  const response = await fetch(listUrl + (id ? "/" + encodeURIComponent(id) : ""), {
+    method, headers, body:data ? JSON.stringify(data) : undefined, cache:"no-store"
+  });
+  if (response.status === 401) {
+    lock();
+    throw new Error("Kode akses petugas tidak sesuai. Silakan masuk kembali.");
+  }
+  if (response.status === 204) return;
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.pesan || "Permintaan gagal. HTTP " + response.status + ".");
+  return result;
+}
+
+function lock() {
+  token = "";
+  loans = [];
+  byId("rows").replaceChildren();
+  byId("access").value = "";
+  resetForm();
+  show("dashboard", false);
+  show("login", true);
+  show("logout", false);
+}
+
+function cell(row, text, secondary) {
+  const td = row.insertCell();
+  td.textContent = text;
+  if (secondary) {
+    const sub = document.createElement("small");
+    sub.textContent = secondary;
+    td.append(sub);
+  }
+  return td;
+}
+
+function action(parent, label, task, style="secondary") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.className = style;
+  button.addEventListener("click", task);
+  parent.append(button);
+}
+
+function render() {
+  for (const [id,status] of [["active-count","Aktif"],["late-count","Terlambat"],["done-count","Dikembalikan"]]) {
+    byId(id).textContent = loans.filter(loan => loan.status === status).length;
+  }
+  const query = byId("search").value.trim().toLowerCase();
+  const status = byId("filter").value;
+  const shown = loans.filter(loan => (!status || loan.status === status) &&
+    (loan.kodeKomponen + " " + loan.namaPeminjam).toLowerCase().includes(query));
+  const rows = byId("rows");
+  rows.replaceChildren();
+  show("empty", shown.length === 0);
+  for (const loan of shown) {
+    const row = rows.insertRow();
+    cell(row, loan.kodeKomponen, loan.namaPeminjam + " • " + loan.emailPeminjam);
+    cell(row, time.format(new Date(loan.batasKembali)));
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.dataset.status = loan.status;
+    badge.textContent = loan.status;
+    row.insertCell().append(badge);
+    cell(row, loan.statusPengingat || "Belum dikirim",
+      loan.pengingatTerkirimPada ? time.format(new Date(loan.pengingatTerkirimPada)) : "");
+    const buttons = document.createElement("div");
+    buttons.className = "actions";
+    row.insertCell().append(buttons);
+    if (loan.status === "Dikembalikan") {
+      action(buttons, "Hapus", () => {
+        if (confirm("Hapus catatan " + loan.kodeKomponen + " yang sudah dikembalikan?")) {
+          perform(() => change("DELETE", loan.id, undefined, "Catatan dihapus."));
+        }
+      }, "danger");
+    } else {
+      action(buttons, "Edit", () => edit(loan));
+      action(buttons, "Kembalikan", () => {
+        perform(() => change("PATCH", loan.id, {kembalikan:true}, "Pengembalian tercatat."));
+      });
+    }
+  }
+}
+
+async function refresh() {
+  loans = await api("GET");
+  render();
+}
+
+async function perform(task) {
+  if (busy) return;
+  busy = true;
+  byId("save").disabled = true;
+  byId("refresh").disabled = true;
+  try { await task(); }
+  catch (error) { message(error.message || "Terjadi kesalahan.", true); }
+  finally {
+    busy = false;
+    byId("save").disabled = false;
+    byId("refresh").disabled = false;
+  }
+}
+
+function resetForm() {
+  editing = null;
+  byId("loan-form").reset();
+  byId("code").disabled = false;
+  byId("form-title").textContent = "Catat peminjaman";
+  byId("save").textContent = "Simpan peminjaman";
+  show("cancel", false);
+}
+
+function edit(loan) {
+  if (busy) return;
+  editing = loan;
+  byId("code").value = loan.kodeKomponen;
+  byId("code").disabled = true;
+  byId("borrower").value = loan.namaPeminjam;
+  byId("email").value = loan.emailPeminjam;
+  byId("deadline").value = wibInput.format(new Date(loan.batasKembali)).replace(" ","T");
+  byId("form-title").textContent = "Edit peminjaman";
+  byId("save").textContent = "Simpan perubahan";
+  show("cancel", true);
+  byId("borrower").focus();
+}
+
+async function change(method, id, data, notice) {
+  await api(method, id, data);
+  if (editing?.id === id || method === "POST") resetForm();
+  try { await refresh(); }
+  catch (error) { throw new Error(notice + " Daftar belum dimuat ulang. " + error.message); }
+  message(notice);
+}
+
+byId("login-form").addEventListener("submit", event => {
+  event.preventDefault();
+  perform(async () => {
+    token = byId("access").value.trim();
+    try { await refresh(); }
+    catch (error) { token = ""; throw error; }
+    byId("access").value = "";
+    show("login",false);
+    show("dashboard",true);
+    show("logout",true);
+    message("");
+  });
+});
+byId("loan-form").addEventListener("submit", event => {
+  event.preventDefault();
+  perform(async () => {
+    const date = byId("deadline").value + ":00+07:00";
+    const data = {namaPeminjam:byId("borrower").value.trim(),emailPeminjam:byId("email").value.trim()};
+    if (!editing || wibInput.format(new Date(editing.batasKembali)).replace(" ","T") !== byId("deadline").value) {
+      data.batasKembali = date;
+    }
+    if (editing) await change("PATCH", editing.id, data, "Perubahan tersimpan.");
+    else await change("POST", null, {...data,kodeKomponen:byId("code").value.trim()}, "Peminjaman tersimpan.");
+  });
+});
+byId("logout").addEventListener("click", () => { if (!busy) { lock(); message(""); byId("access").focus(); } });
+byId("cancel").addEventListener("click", resetForm);
+byId("search").addEventListener("input", render);
+byId("filter").addEventListener("change", render);
+byId("refresh").addEventListener("click", () => perform(async () => { await refresh(); message("Daftar diperbarui."); }));
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import base64
+import hmac
 import json
 import logging
 import os
@@ -10,6 +11,7 @@ from uuid import UUID, uuid4
 import boto3
 
 from loan_store import Conflict, LoanStore, NotFound
+from web_page import page_response
 
 
 FIELDS = {"kodeKomponen", "namaPeminjam", "emailPeminjam", "batasKembali"}
@@ -92,6 +94,12 @@ def public_loan(item, now):
             "batasKembali", "waktuKembali", "pengingatTerkirimPada",
         )
     }
+    if data["pengingatTerkirimPada"]:
+        data["statusPengingat"] = "Terkirim"
+    elif "pengingatDiklaimPada" in item:
+        data["statusPengingat"] = "Dalam proses"
+    else:
+        data["statusPengingat"] = "Belum dikirim"
     if data["waktuKembali"] is not None:
         data["status"] = "Dikembalikan"
     elif data["batasKembali"] <= now:
@@ -169,6 +177,16 @@ def route(event, store):
 
 def handler(event, _context):
     try:
+        if event.get("routeKey") == "GET /":
+            return page_response()
+        configured = os.environ.get("WEB_ACCESS_TOKEN", "")
+        if len(configured) < 32 or not configured.isascii():
+            return response(503, {"pesan": "Akses petugas belum dikonfigurasi."})
+        headers = {key.lower(): value for key, value in (event.get("headers") or {}).items()}
+        provided = headers.get("authorization", "")
+        expected = ("Bearer " + configured).encode("utf-8")
+        if not hmac.compare_digest(provided.encode("utf-8"), expected):
+            return response(401, {"pesan": "Kode akses petugas tidak sesuai."})
         return route(event, get_store())
     except InvalidInput as error:
         return response(422, {"pesan": str(error)})
