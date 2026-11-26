@@ -5,6 +5,12 @@
   "rawQueryString": "",
   "isBase64Encoded": false,
   "requestContext": {
-    "http": {"method": "GET", "path": "/peminjaman"}
+    "http": {
+      "method": "GET",
+      "path": "/peminjaman"
+    }
+  },
+  "headers": {
+    "authorization": "Bearer ISI_KODE_AKSES_PETUGAS"
   }
 }

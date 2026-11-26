@@ -1,10 +1,10 @@
-# Panduan pengerjaan Week 12 Track C
+# Panduan AWS Learner Lab untuk aplikasi web Track C
 
-Briefing Week 12 meminta diagram arsitektur, design brief 1 sampai 2 halaman, repository dengan README, starter code, deployment plan dan commit bertahap, serta bukti AWS berupa screenshot dan output uji. Bagian Track C menekankan route API, pengujian fungsi, dan izin penyimpanan. Panduan ini memakai Python 3.12 pada Lambda, HTTP API dengan AWS IAM, dan satu tabel DynamoDB.
+Hasil akhir yang diuji adalah website petugas dengan alur **browser → API Gateway → AWS Lambda → DynamoDB**. Fungsi terpisah dapat memeriksa tenggat secara otomatis melalui EventBridge Scheduler dan mengirim email dengan Amazon SES jika akun lab mengizinkannya.
 
-## 1. Ekstrak paket dan siapkan GitHub
+## 1. Siapkan source code dan sesi AWS
 
-Dari folder yang berisi `week12-track-c.bundle`:
+Ekstrak ZIP utama. Jika ingin mempertahankan riwayat commit, jalankan dari folder yang berisi bundle.
 
 ```bash
 git clone week12-track-c.bundle lab-loan-track-c
@@ -12,173 +12,121 @@ cd lab-loan-track-c
 git log --oneline
 ```
 
-Folder `source/` pada ZIP berisi salinan file yang sama. Clone bundle untuk mempertahankan commit. Buat repository kosong di GitHub dengan nama `lab-loan-track-c` atau nama proyek pilihan Anda. Ganti USERNAME dan nama repository pada URL sesuai akun Anda.
+Buat repository GitHub kosong yang bisa diakses penilai. Ganti USERNAME, lalu jalankan `git remote set-url origin https://github.com/USERNAME/lab-loan-track-c.git` dan `git push -u origin main`. Salinan source juga ada di `source/` dalam ZIP.
 
-```bash
-git remote set-url origin https://github.com/USERNAME/lab-loan-track-c.git
-git push -u origin main
-```
-
-Pilih pengaturan akses yang dapat dipakai dosen atau asisten untuk membuka repository. Setelah deployment, simpan ringkasan hasil aktual dan buat satu commit lanjutan. Folder `bukti/` diabaikan Git. Simpan screenshot dan output lengkap pada berkas pengumpulan.
-
-## 2. Aktifkan Learner Lab dan siapkan AWS CLI
-
-1. Buka AWS Learner Lab dari kelas. Pilih **Start Lab** dan buka AWS Console dari halaman lab setelah sesi siap.
-2. Gunakan satu Region yang diizinkan kelas untuk DynamoDB, Lambda, dan API Gateway. Region ditampilkan pada pemilih di bagian atas AWS Console. Catat kode Region, misalnya `us-east-1` jika diizinkan.
-3. Pasang AWS CLI v2 di laptop bila belum tersedia. Dari **AWS Details** atau bagian kredensial lab, salin nilai access key, secret key, dan session token sesuai petunjuk portal. Jika menyimpan profil bernama `learner-lab` di luar repository pada file `~/.aws/credentials`, gunakan format berikut dan isi nilainya hanya pada perangkat sendiri.
-
-```ini
-[learner-lab]
-aws_access_key_id = ISI_ACCESS_KEY
-aws_secret_access_key = ISI_SECRET_KEY
-aws_session_token = ISI_SESSION_TOKEN
-```
-
-Blok shell di bawah untuk Bash atau Git Bash. Jika memakai kredensial dari environment terminal, lewati baris `export AWS_PROFILE`. Setiap kali sesi kedaluwarsa, ambil kredensial sementara terbaru dari portal lab.
+Buka Learner Lab dari kelas, pilih **Start Lab**, lalu buka AWS Console setelah sesi siap. Gunakan satu Region yang diizinkan untuk DynamoDB, Lambda, API Gateway, dan Scheduler. Gunakan AWS CLI v2 untuk perintah opsional. Jika Anda memakainya, ambil kredensial sementara yang mencakup access key, secret key, dan session token dari portal, lalu set profilnya di luar repository.
 
 ```bash
 export AWS_PROFILE=learner-lab
-export AWS_DEFAULT_REGION='REGION_YANG_DIIZINKAN'
+export AWS_DEFAULT_REGION='REGION_LAB'
 aws sts get-caller-identity
 ```
 
-Jangan masukkan kredensial ke source atau screenshot. Perintah `get-caller-identity` memeriksa akun aktif. Izin untuk target tertentu tetap perlu dibuktikan dari operasi yang dilakukan pada langkah berikutnya.
+Jika portal menggunakan environment variables secara langsung, lewati baris AWS_PROFILE. Perintah CLI di dokumen ini menggunakan Bash atau Git Bash.
 
-## 3. Buat tabel DynamoDB
+## 2. Buat tabel DynamoDB
 
-**Tujuan:** menyiapkan penyimpanan transaksi dan penanda pinjaman aktif. Di AWS Console pilih **DynamoDB → Tables → Create table**.
-
-- Table name `lab-loan-track-c`.
-- Partition key `pk`, tipe **String**.
-- Kosongkan sort key.
-- Gunakan **On-demand** jika diizinkan. Jika lab hanya mengizinkan mode lain, ikuti pengaturan yang disediakan kelas.
-
-Alternatif AWS CLI berikut memakai konfigurasi yang sama. Pilih salah satu cara agar tabel hanya dibuat sekali.
+Buka **DynamoDB → Tables → Create table**. Isi nama `lab-loan-track-c`, partition key `pk` bertipe String, dan tanpa sort key. Pilih **On-demand** jika diizinkan. Tunggu status Active. Alternatif CLI memakai definisi yang sama.
 
 ```bash
 aws dynamodb create-table --cli-input-json file://infra/dynamodb-table.json
 aws dynamodb wait table-exists --table-name lab-loan-track-c
 ```
 
-Tunggu status **Active**. Buka detail tabel untuk mencatat ARN yang dipakai saat memeriksa IAM. Item belum ada sampai fungsi menerima request Create.
+Item `PINJAM#<uuid>` berisi transaksi. Item `AKTIF#<kode>` menandai unit yang masih dipinjam dan dilepas saat pengembalian. Penanda tidak ditampilkan di website.
 
-## 4. Buat fungsi Lambda dan uji akses tabel
+## 3. Siapkan Lambda Peminjaman dan halaman web
 
-**Tujuan:** menjalankan logika aplikasi dan membuktikan execution role dapat mengakses DynamoDB.
+1. Buat fungsi `lab-loan-api-track-c` pada **Lambda**, dengan runtime **Python 3.12**.
+2. Gunakan execution role yang diizinkan kelas. Jika boleh membuat role khusus, gunakan `infra/lambda-trust-policy.json`, izin CloudWatch Logs seperti `AWSLambdaBasicExecutionRole`, dan `infra/lambda-dynamodb-policy.json` setelah mengisi REGION dan ACCOUNT_ID. Role perlu bisa membaca dan menulis tabel. IAM tetap mengatur akses antarlayanan.
+3. Pada **Code → Upload from → .zip file**, unggah `lambda-track-c.zip` dari folder hasil ekstrak. Atur handler menjadi `loan_api.handler`. Bila sudah mengubah source, jalankan `python scripts/kemas_lambda.py` dan unggah `dist/lambda-track-c.zip`.
+4. Di **Configuration → Environment variables**, set `TABLE_NAME=lab-loan-track-c`. Set `WEB_ACCESS_TOKEN` ke kode acak yang Anda buat sendiri dengan `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Salin kode itu ke konfigurasi Lambda dan simpan secara privat. Kode akses minimal 32 karakter. Jangan set `DDB_ENDPOINT_URL` di Lambda. Atur timeout aplikasi sekitar 15 detik.
+5. Buat Lambda Test event privat dari file `event/get-peminjaman.json`. Ganti bagian `ISI_KODE_AKSES_PETUGAS` di console dengan token Anda, lalu jalankan tes. Untuk tabel kosong, output menunjukkan `statusCode: 200` dan `body: "[]"`. Saat mengambil screenshot, tampilkan respons tes dan hindari bagian header yang berisi kode akses.
 
-1. Buka **Lambda → Functions → Create function → Author from scratch**. Isi nama `lab-loan-api-track-c`, runtime **Python 3.12**.
-2. Pilih execution role yang diizinkan Learner Lab. Jika ada role yang disediakan kelas, periksa apakah role tersebut dapat mengakses tabel. Nama role, izin, dan kemampuan untuk memasang role berbeda antar kelas. Jika kelas mengizinkan role khusus, gunakan `infra/lambda-trust-policy.json` sebagai trust policy, tambahkan izin log seperti `AWSLambdaBasicExecutionRole`, dan gunakan `infra/lambda-dynamodb-policy.json` setelah mengganti REGION dan ACCOUNT_ID. Bila IAM dibatasi, pakai role yang disediakan atau mintalah bantuan dosen. Template policy berisi operasi dasar DynamoDB yang juga mengotorisasi aksi Put, Update, dan Delete dalam transaksi.
-3. Di **Configuration → Environment variables**, tambah `TABLE_NAME` dengan nilai `lab-loan-track-c`. `DDB_ENDPOINT_URL` hanya untuk pengujian lokal. Biarkan kosong di Lambda. Atur timeout sekitar **15 detik** melalui **General configuration** agar pengujian awal memiliki waktu yang cukup.
-4. Pada tab **Code**, pilih **Upload from → .zip file**, lalu pilih `lambda-track-c.zip` dari folder hasil ekstrak. Jika kode sudah Anda ubah, jalankan `python3 scripts/kemas_lambda.py` dari repository dan unggah `dist/lambda-track-c.zip`. Di **Runtime settings**, atur handler menjadi `loan_api.handler`. Pastikan kode dan konfigurasi terbaru tersimpan.
-5. Pada tab **Test**, buat event privat `get-peminjaman`. Salin isi `event/get-peminjaman.json`. Pilih **Test**. Dengan tabel baru, output fungsi seharusnya berisi `statusCode: 200` dan `body: "[]"`. Artinya fungsi dapat membaca tabel walaupun masih kosong.
+Website hanya membutuhkan kode akses petugas, yang dikirim sebagai Bearer token melalui HTTPS. Lambda memvalidasinya sebelum menjalankan operasi CRUD. Kode akses tidak disimpan di source, pada URL, atau di browser storage. Petugas perlu masuk kembali setelah memuat ulang halaman. Mekanisme ini memakai satu kode akses untuk demo kelas. Akun petugas individual memerlukan mekanisme login terpisah.
 
-Ambil screenshot hasil **Test** dengan status 200. Dari **Configuration → Permissions**, catat nama execution role dan izin yang relevan. Jika respons 500, lihat pesan pada **Monitor → View CloudWatch logs**. `AccessDeniedException` menunjukkan masalah izin IAM, sedangkan `ResourceNotFoundException` biasanya menunjukkan nama tabel atau Region yang tidak cocok.
+## 4. Buat HTTP API dan hubungkan website
 
-## 5. Buat HTTP API dan hubungkan empat route
+Di **API Gateway → Create API**, pilih **HTTP API**. Buat integrasi ke `lab-loan-api-track-c` dengan **payload 2.0**. Kaitkan kelima route berikut dengan fungsi yang sama.
 
-**Tujuan:** memberi alamat HTTPS yang dapat dipanggil dari klien.
+| Route | Kegunaan |
+| --- | --- |
+| `GET /` | Membuka website petugas. HTML, CSS, dan JavaScript dikirim sebagai satu respons. |
+| `GET /peminjaman` | Membaca daftar dari browser atau skrip uji. |
+| `POST /peminjaman` | Mencatat transaksi baru. |
+| `PATCH /peminjaman/{id}` | Memperbarui data atau mencatat pengembalian. |
+| `DELETE /peminjaman/{id}` | Menghapus transaksi yang sudah dikembalikan. |
 
-1. Di **API Gateway → Create API**, pilih **HTTP API → Build**. Beri nama `lab-loan-track-c` dan buat API. Jika wizard menawarkan route otomatis, pastikan daftar akhirnya berisi empat route yang disebut di bawah.
-2. Pada **Integrations**, buat atau pilih integrasi Lambda yang menunjuk ke `lab-loan-api-track-c`. Gunakan **payload format 2.0**. Bila menggunakan wizard, API Gateway biasanya memasang izin pemanggilan pada resource-based policy Lambda. Periksa pada **Lambda → Configuration → Permissions** atau pada layar integrasi jika API mengembalikan 500. Pemberian izin pemanggilan API Gateway berbeda dari execution role yang dipakai Lambda untuk membaca tabel.
-3. Pada **Routes**, buat `POST /peminjaman`, `GET /peminjaman`, `PATCH /peminjaman/{id}`, dan `DELETE /peminjaman/{id}`. Pasangkan keempat route pada integrasi Lambda yang sama. Parameter `{id}` muncul dalam `pathParameters`.
-4. Gunakan otorisasi **AWS_IAM** pada keempat route. Jika pengaturan IAM tersedia di console, pasang pada setiap route. Alternatif AWS CLI di bawah memperbarui route yang sudah ada. Salin ID API dari console.
+Atur authorizer API Gateway untuk route di atas ke **NONE**. `GET /` memang menyajikan layar masuk. Empat route CRUD tetap dilindungi oleh pemeriksaan token di Lambda. Jika pernah menggunakan paket versi sebelumnya yang memakai AWS_IAM pada route, ubah ke NONE pada kelima route versi web. Contoh CLI untuk satu route yang sudah ada:
 
 ```bash
-export API_ID='ID_API_ANDA'
-aws apigatewayv2 get-routes --api-id "$API_ID" \
-  --query 'Items[].{Key:RouteKey,ID:RouteId,Target:Target,Auth:AuthorizationType}'
+aws apigatewayv2 get-routes --api-id 'ID_API' \
+  --query 'Items[].{Key:RouteKey,ID:RouteId,Auth:AuthorizationType,Target:Target}'
 
-aws apigatewayv2 update-route --api-id "$API_ID" \
-  --route-id 'ID_ROUTE_YANG_DIUBAH' --authorization-type AWS_IAM
+aws apigatewayv2 update-route --api-id 'ID_API' \
+  --route-id 'ID_ROUTE' --authorization-type NONE
 ```
 
-Ulangi `update-route` untuk keempat ID dan periksa kembali hasil `get-routes`. Jika ada route otomatis yang tidak dipakai, hapus hanya route yang salah pada API proyek Anda. Jalankan pengujian dengan data demo setelah otorisasi terpasang. Identitas AWS klien perlu memiliki `execute-api:Invoke` untuk route dan stage terkait. Gunakan izin yang disediakan kelas. Contoh kebijakan dengan scope terbatas ada di `infra/api-invoke-policy.json`.
+Pastikan API Gateway memiliki izin `lambda:InvokeFunction` pada resource-based policy Lambda. Jika wizard belum menambahkannya, buka konfigurasi integrasi atau tambahkan izin yang dibatasi ke API dan stage proyek sesuai kebijakan lab.
 
-5. Pada **Stages**, periksa stage `$default` dengan **Auto-deploy** atau deploy perubahan secara eksplisit jika tidak aktif. Salin **Invoke URL** dari stage. Jika memakai stage bernama seperti `dev`, sertakan `/dev` pada URL. Stage `$default` tidak ditulis sebagai segmen URL.
+Pada **Stages**, cek `$default` dengan **Auto-deploy** atau deploy perubahan jika memakai stage manual. Buka **Invoke URL** di browser. Untuk stage bernama `dev`, gunakan URL yang menyertakan `/dev/`. Website dan API berasal dari domain dan stage yang sama, sehingga setup ini tidak memerlukan CORS atau hosting web terpisah.
 
-Ambil screenshot **Routes** dengan keempat route, target Lambda, dan otorisasi bila terlihat. Sertakan potongan output `get-routes` jika satu layar console belum memperlihatkan informasi tersebut.
+## 5. Uji website dan catat bukti AWS
 
-Jika integrasi sudah terpasang tetapi API Gateway tidak diizinkan memanggil Lambda, periksa resource-based policy. Bila kelas mengizinkan pengaturan policy fungsi, contoh berikut memberi izin pada API proyek untuk path peminjaman pada stage yang dipilih. Isi `ACCOUNT_ID` dan `STAGE` dengan nilai aktual. Pertahankan petik tunggal pada `'$default'`.
-
-```bash
-export ACCOUNT_ID='ID_AKUN_LAB'
-export STAGE='$default'
-aws lambda add-permission --function-name lab-loan-api-track-c \
-  --statement-id allow-track-c-http-api --action lambda:InvokeFunction \
-  --principal apigateway.amazonaws.com \
-  --source-arn "arn:aws:execute-api:${AWS_DEFAULT_REGION}:${ACCOUNT_ID}:${API_ID}/${STAGE}/*/peminjaman*"
-```
-
-Gunakan perintah itu hanya bila policy untuk API tersebut belum ada. Periksa kembali integrasi dan uji dengan data demo. Untuk kendala `execute-api:Invoke` pada identitas pemanggil, pakai identitas lab yang diizinkan atau ikuti metode pengujian yang ditetapkan dosen. Catat konfigurasi yang benar-benar dipakai pada bukti.
-
-
-## 6. Uji HTTP dan ambil bukti DynamoDB
-
-**Tujuan:** membuktikan bahwa request dari laptop melewati API Gateway, mencapai Lambda, lalu membaca atau menulis DynamoDB.
-
-Jalankan dari root repository dengan Python 3.12. Pada Windows, gunakan `py -3.12` jika perintah `python3` tidak tersedia. Pasang `boto3` ke virtual environment. Contoh aktivasi di bawah untuk Linux atau macOS. Di Windows Git Bash gunakan `source .venv/Scripts/activate`.
+1. Buka Invoke URL dan masukkan kode akses. Screenshot pertama bisa menunjukkan halaman daftar setelah berhasil masuk, tanpa merekam kode.
+2. Buat transaksi dengan kode `ESP32-003`, nama dan email demo, serta tenggat di masa depan. Form memakai WIB. Response API menyimpan UTC.
+3. Coba kode yang sama saat transaksi masih terbuka. Website menampilkan penolakan. Ubah nama lewat tombol **Edit**, lalu pilih **Kembalikan**. Status berpindah ke Dikembalikan. Jika perlu, catat peminjaman baru untuk unit yang sama untuk membuktikan unit tersedia kembali.
+4. Tinggalkan satu catatan demo selesai untuk screenshot tabel DynamoDB. Cari item `PINJAM#<uuid>` dan cocokkan kode unit atau ID dengan hasil API.
+5. Jalankan skrip untuk merekam respons HTTP. Skrip akan meminta kode akses tanpa menampilkannya dan menyisakan satu catatan selesai bila opsi `--simpan-bukti` dipakai.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install 'boto3>=1.35,<2'
 mkdir -p bukti
 set -o pipefail
-
-python scripts/uji_http.py \
-  --url 'https://ID_API.execute-api.REGION.amazonaws.com' \
-  --region "$AWS_DEFAULT_REGION" --simpan-bukti \
-  2>&1 | tee bukti/uji-http-track-c.txt
+python scripts/uji_http.py --url 'HTTPS_INVOKE_URL' \
+  --region 'REGION_LAB' --simpan-bukti 2>&1 | tee bukti/uji-http-track-c.txt
 ```
 
-Jika memakai stage bernama, salin URL lengkap yang memuat stage. Skrip memakai profil dari environment atau credential chain. Anda juga dapat memberikan `--profile learner-lab` secara eksplisit. Skrip menandatangani request melalui SigV4 untuk service `execute-api`.
+Skrip memeriksa 201 untuk create, 200 untuk read dan update, 409 untuk pinjaman ganda, 422 untuk input tidak valid, serta 204 untuk delete. Screenshot AWS yang perlu disimpan adalah daftar route dan integrasinya, output Lambda Test 200, execution role yang digunakan, item demo DynamoDB, dan website di Invoke URL. Simpan bukti aktual pada `Lampiran_Bukti_AWS_Track_C.docx`.
 
-| Skenario | Hasil yang diharapkan |
-| --- | --- |
-| Membuat transaksi dengan data valid | POST 201 dan status Aktif. |
-| Menolak tenggat di masa lalu | POST 422. |
-| Membuat pinjaman kedua untuk unit yang sama | POST 409. |
-| Membaca dan memperbarui transaksi | GET 200 dan PATCH 200. |
-| Mencatat pengembalian dan meminjam lagi | PATCH 200, kemudian POST 201 untuk kode unit yang sama. |
-| Menghapus transaksi yang telah selesai | DELETE 204. |
+## 6. Sambungkan pengingat otomatis
 
-Skrip mencetak satu `PINJAM#<uuid>` bila `--simpan-bukti` dipakai. Buka **DynamoDB → Explore items**, pilih tabel, lalu cari partition key tersebut. Ambil screenshot item yang menunjukkan kode dan status pengembalian melalui field `waktuKembali`. Cocokkan ID dengan output API agar penilai bisa menelusuri satu transaksi dari klien sampai database.
+Mulai dengan fungsi bernama `lab-loan-reminder-track-c`. Unggah ZIP Lambda yang sama, gunakan runtime Python 3.12, handler `reminder_preview.handler`, dan timeout **90 detik**. Fungsi ini tidak dilalui HTTP API. Set `TABLE_NAME` ke tabel yang sama dan `REMINDER_MODE=PREVIEW`. Role preview perlu izin `dynamodb:Scan` pada tabel serta CloudWatch Logs. Buat satu transaksi demo aktif dengan tenggat dalam 24 jam, kemudian uji fungsi dengan event `{}`. Output menampilkan jumlah kandidat.
 
-Untuk pengujian manual di Postman, pilih **AWS Signature** dan isi access key, secret key, session token, Region, serta service name `execute-api` dari sesi lab milik Anda. Gunakan data demo. Sebagai contoh, body PATCH untuk pengembalian adalah `{"kembalikan": true}`.
+Untuk mengaktifkan email pada Learner Lab yang mendukungnya:
 
-### Cara membaca error
+1. Buka Amazon SES pada Region yang Anda pilih. Verifikasi identitas pengirim. Jika SES masih sandbox, verifikasi juga alamat penerima demo atau gunakan mailbox simulator. Isi email terverifikasi tersebut pada transaksi di website.
+2. Gunakan role yang memiliki `dynamodb:Scan`, `dynamodb:GetItem`, `dynamodb:UpdateItem`, dan `ses:SendEmail`. Contoh policy tersedia di `infra/lambda-reminder-policy.json`. Isi nama identitas pada ARN dengan email atau domain yang diverifikasi. Untuk log gunakan izin CloudWatch seperti pada fungsi Peminjaman.
+3. Set `SES_FROM_EMAIL` ke pengirim yang terverifikasi. Set `SES_REGION` jika SES berada di Region berbeda. Set `REMINDER_MODE=SEND` setelah akun dan izin pengiriman siap.
+4. Buka **EventBridge Scheduler → Create schedule**. Buat recurring schedule `rate(5 minutes)`. Matikan flexible time window bila ingin waktu demo lebih mudah diperkirakan. Targetnya Lambda `lab-loan-reminder-track-c` dengan payload kosong `{}`. Role Scheduler perlu mempercayai `scheduler.amazonaws.com` dan memiliki `lambda:InvokeFunction` pada fungsi pengingat. Template role permissions ada di `infra/scheduler-invoke-policy.json`. Gunakan role yang diizinkan kelas.
+5. Verifikasi invocation di CloudWatch dan lihat hasil email bila menggunakan kotak masuk yang terverifikasi. Pilih **Muat ulang data** di website. Status Terkirim berarti permintaan diterima oleh SES dan timestamp tersimpan, sementara bukti diterima di kotak masuk diperiksa terpisah. Uji dengan alamat sendiri untuk demo awal.
 
-- **HTTP 403 dari API Gateway.** Periksa role pemanggil, izin `execute-api:Invoke`, masa berlaku session token, Region untuk SigV4, dan Invoke URL. Cek apakah segmen stage sesuai.
-- **HTTP 500 atau 502.** Periksa izin API Gateway untuk memanggil Lambda, handler, payload 2.0, environment variable tabel, dan CloudWatch Logs. Jalankan kembali test event Lambda untuk memeriksa jalur fungsi ke database.
-- **HTTP 409 setelah dua POST dengan kode sama.** Jika transaksi sebelumnya masih terbuka, ini hasil yang diharapkan. Catat pengembalian dan ulangi POST untuk membuktikan unit tersedia lagi.
-- **Izin IAM dibatasi.** Simpan pesan error yang diperlukan, lalu gunakan role atau konfigurasi yang diizinkan kelas. Hindari mengubah izin resource yang bukan milik proyek.
+Fungsi memilih pinjaman yang tenggatnya masih di masa depan dan maksimal 24 jam lagi. DynamoDB mencegah dua invocation memproses transaksi yang sama. Jika hasil permintaan ke SES tidak pasti, klaim pengiriman tetap tersimpan agar pesan tidak dikirim ulang otomatis. Lihat log sebelum membersihkan klaim di DynamoDB. Jangan bersihkan klaim tanpa memastikan hasil pengiriman.
 
-## 7. Opsional untuk demo logika pengingat
+Jika SES atau Scheduler tidak diizinkan kelas, gunakan hasil preview untuk menunjukkan alur logika dan nyatakan batasannya. Klaim email terkirim hanya jika SES benar-benar digunakan. Jadwal demo dapat dinonaktifkan setelah pengujian sesuai arahan kelas.
 
-Buat fungsi Lambda terpisah `lab-loan-reminder-preview`, unggah ZIP yang sama, set `TABLE_NAME`, dan gunakan handler `reminder_preview.handler`. Fungsi hanya membutuhkan izin baca `dynamodb:Scan` pada tabel serta izin log. Jalankan test event `{}`. Output memperlihatkan `mode: "preview"` dan jumlah kandidat. Jika semua transaksi sudah dikembalikan, hasil nol sesuai aturan. Untuk melihat satu kandidat, buat satu transaksi demo aktif dengan tenggat dalam 24 jam, lalu uji fungsi sebelum mencatat pengembalian.
+## 7. Jalankan lokal bila ingin memeriksa sebelum deployment
 
-Preview memeriksa aturan pemilihan. Jadwal EventBridge dan pengiriman melalui Amazon SES adalah tahap lanjutan yang membutuhkan izin lab. SES sandbox membatasi pengiriman ke tujuan terverifikasi atau mailbox simulator dan tetap membutuhkan identitas pengirim terverifikasi. Catat bukti email hanya ketika email benar-benar dikirim.
+Siapkan Python 3.12 dan DynamoDB Local pada loopback. Instal dependency lokal lalu jalankan server demo.
 
-## 8. Siapkan lampiran dan kumpulkan
+```bash
+python -m pip install 'boto3>=1.35,<2'
+export DDB_ENDPOINT_URL='http://127.0.0.1:8000'
+export WEB_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+printf '%s\n' "$WEB_ACCESS_TOKEN"
+python scripts/jalankan_lokal.py
+```
 
-Isi `Lampiran_Bukti_AWS_Track_C.docx` dengan hasil dari sesi Learner Lab sendiri.
+Buka http://127.0.0.1:8080/. Gunakan kode yang dicetak terminal. Local server menggunakan event berbentuk payload 2.0 dan DynamoDB lokal. Jangan gunakan data peminjam asli di lingkungan demo.
 
-| Isi lampiran | Yang ditunjukkan |
-| --- | --- |
-| GitHub | Tautan repository dan riwayat commit. |
-| DynamoDB | Nama tabel, Region, partition key, dan item demo dengan ID yang cocok. |
-| Lambda dan IAM | Nama fungsi, output Test 200, serta execution role atau izin yang dipakai. |
-| API Gateway | Empat route, integrasi fungsi, dan stage. |
-| Pengujian HTTP | Potongan output 201, 200, 409, dan 204. Simpan log lengkap bila diminta. |
+## 8. Rakit pengumpulan
 
-Design brief dan diagram sudah tersedia dalam DOCX dua halaman. Jika mengumpulkan PDF, tambahkan isi lampiran setelah halaman kedua dan ekspor dari Word. Jika memilih ZIP, masukkan design brief dan bukti aktual, serta tautan repository yang dapat dibuka. Beri nama `536237_Yohanes_Anthony_Saputra_CC.pdf` atau `536237_Yohanes_Anthony_Saputra_CC.zip` sesuai format `NIU_NamaLengkap_CC`. Instruksi yang disertakan mencantumkan batas **26 November 2026 pukul 23.59 WIB**.
+Tautkan repository yang bisa diakses penilai. Lampirkan bukti web, Lambda Test, route, dan item DynamoDB. Design brief dua halaman memuat use case, pilihan Track C, entitas, empat endpoint CRUD, dan diagram. Tambahkan lampiran sebelum ekspor PDF. Format nama sesuai instruksi kelas adalah `536237_Yohanes_Anthony_Saputra_CC.pdf` atau `536237_Yohanes_Anthony_Saputra_CC.zip`.
 
-## Referensi teknis
+## Rujukan AWS
 
-- [Tutorial HTTP API CRUD AWS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-dynamo-db.html)
-- [Otorisasi IAM untuk HTTP API](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-access-control-iam.html)
-- [Izin untuk transaksi DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html)
-- [Penggunaan kredensial sementara](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html)
-- [Instalasi AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
+- [Integrasi Lambda untuk HTTP API](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html)
+- [Pemanggilan Lambda oleh API Gateway](https://docs.aws.amazon.com/lambda/latest/dg/services-apigateway.html)
+- [Izin akses transaksi DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html)
 - [EventBridge Scheduler untuk Lambda](https://docs.aws.amazon.com/lambda/latest/dg/with-eventbridge-scheduler.html)
-- [Ketentuan SES sandbox](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)
+- [Amazon SES sandbox](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)
+- [DynamoDB Local](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.DownloadingAndRunning.html)

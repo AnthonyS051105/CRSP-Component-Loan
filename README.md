@@ -4,9 +4,13 @@ Proyek individu Komputasi Awan Week 12. Track C memakai Amazon API Gateway HTTP 
 
 ![Arsitektur peminjaman dan rencana pengingat](docs/Arsitektur_Track_C.png)
 
-Panah 1 sampai 4 mengikuti request, operasi database, dan respons. Panah 5 sampai 8 menunjukkan rencana pemicu terjadwal, akses tabel yang sama, dan pengiriman email. Ikon berasal dari [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
+Panah 1 sampai 4 mengikuti request, operasi database, dan respons. Panah 5 sampai 8 menunjukkan alur pemicu terjadwal, akses tabel yang sama, dan pengiriman email. Ikon berasal dari [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
 
-## Empat endpoint
+## Website petugas
+
+Buka Invoke URL pada browser, masukkan kode akses petugas, lalu gunakan form dan tabel untuk mengelola peminjaman. Website memanggil empat route CRUD di origin yang sama. Route `GET /` menyajikan halaman website. Lambda memvalidasi kode akses pada setiap request data.
+
+## Empat endpoint CRUD
 
 | Operasi | Endpoint | Fungsi |
 | --- | --- | --- |
@@ -22,9 +26,9 @@ Kirim `kodeKomponen`, `namaPeminjam`, `emailPeminjam`, dan `batasKembali` pada P
 1. Ikuti [panduan AWS Learner Lab](docs/PANDUAN_AWS.md) untuk menyiapkan DynamoDB, Lambda, dan HTTP API.
 2. Jalankan `python scripts/kemas_lambda.py` untuk menghasilkan `dist/lambda-track-c.zip`. Upload ZIP tersebut ke Lambda Python 3.12 dengan handler `loan_api.handler`.
 3. Gunakan [contoh event](event/get-peminjaman.json) pada fitur Lambda Test.
-4. Gunakan `scripts/uji_http.py` untuk menguji route HTTP API dengan AWS IAM. Skrip memakai kredensial dari sesi Learner Lab Anda.
+4. Gunakan `scripts/uji_http.py` untuk menguji route HTTP API dengan kode akses aplikasi. Skrip meminta kode secara interaktif.
 5. Gunakan [rancangan sistem](docs/RANCANGAN.md) untuk memahami model data, transaksi DynamoDB, dan pengembangan pengingat.
 
 Untuk pengujian lokal tanpa AWS, pasang dependency dari `requirements-dev.txt` lalu jalankan `python -m unittest discover -s tests -v`. Tanpa `DDB_ENDPOINT_URL`, tes memakai Moto. Jika memiliki DynamoDB Local, set env tersebut ke URL lokal untuk menjalankan tes integrasi dan skenario request bersamaan pada database lokal.
 
-Fungsi `reminder_preview.handler` tersedia untuk menghitung kandidat pengingat. Preview tidak mengirim email atau mengubah data transaksi. Deployment EventBridge Scheduler dan Amazon SES masuk rencana pengembangan lanjutan.
+Fungsi `reminder_preview.handler` menghitung kandidat dalam mode PREVIEW, atau mengirim email dan menyimpan status dalam mode SEND. Aktifkan Scheduler dan SES setelah memeriksa izin akun lab. Status pengingat ditampilkan di website.
