@@ -15,3 +15,15 @@ Versi internal menjaga perubahan bersamaan pada transaksi yang sama. Pembacaan d
 EventBridge Scheduler direncanakan memanggil Lambda Pengingat setiap lima menit. Kandidat adalah peminjaman aktif dengan tenggat lebih dari sekarang dan paling lama 24 jam ke depan, serta belum dicatat pernah menerima pengingat. Paket menyediakan fungsi preview yang menampilkan jumlah kandidat tanpa mengubah transaksi. Fungsi tersebut dapat diuji langsung menggunakan Lambda Test.
 
 Rencana pengiriman menggunakan Amazon SES jika diizinkan oleh lab. Sebelum mengirim, fungsi perlu memeriksa ulang kelayakan dan melakukan conditional claim atas transaksi agar dua pemanggilan bersamaan tidak memproses kandidat yang sama. Setelah permintaan diterima oleh SES, simpan timestamp pengiriman. Jika hasil pengiriman tidak diketahui, jangan kirim ulang secara otomatis tanpa memeriksa hasilnya terlebih dahulu. Jadwal dan pengiriman email didokumentasikan sebagai pengembangan lanjutan.
+
+## Membaca source code
+
+| File | Yang perlu diperhatikan |
+| --- | --- |
+| `lambda_src/loan_api.py` | `handler` menangani error dan meneruskan event ke `route`. `read_body` membaca JSON dari API Gateway. `clean_values` mengubah kode ke huruf kapital, memvalidasi data, dan menormalisasi tenggat ke UTC. `public_loan` menghitung status serta membentuk respons tanpa atribut internal. |
+| `lambda_src/loan_store.py` | `create` menyimpan transaksi beserta penanda aktif. `return_item` memperbarui transaksi dan melepas penanda pada satu transaksi DynamoDB. `revise` dan `delete` memeriksa versi item agar perubahan lama tidak menimpa perubahan yang lebih baru. |
+| `lambda_src/reminder_preview.py` | `handler` membaca item transaksi dan menghitung kandidat dalam rentang 24 jam. Output menunjukkan jumlah kandidat dan rentang UTC. |
+| `scripts/uji_http.py` | Membuat data demo, menandatangani request dengan SigV4, serta memeriksa kode respons dan isi data. Opsi `--simpan-bukti` menyisakan satu transaksi selesai untuk screenshot DynamoDB. |
+| `infra/` | Definisi tabel dan contoh policy. Execution role mengatur tindakan Lambda terhadap DynamoDB. Policy pemanggil mengatur izin identitas yang mengirim request ke HTTP API. |
+
+Contoh dari awal sampai akhir. Petugas mengirim POST untuk ESP32-003. API Gateway meneruskan event ke Lambda. Lambda memvalidasi tenggat dan membuat UUID. DynamoDB menerima catatan pinjaman dan penanda aktif sekaligus. POST kedua dengan kode yang sama mendapat 409. Setelah petugas mengirim PATCH dengan `{"kembalikan": true}`, transaksi tetap tersimpan sebagai riwayat dan penanda aktif dilepas. POST berikutnya untuk ESP32-003 dapat berhasil.

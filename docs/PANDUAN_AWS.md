@@ -98,6 +98,20 @@ Ulangi `update-route` untuk keempat ID dan periksa kembali hasil `get-routes`. J
 
 Ambil screenshot **Routes** dengan keempat route, target Lambda, dan otorisasi bila terlihat. Sertakan potongan output `get-routes` jika satu layar console belum memperlihatkan informasi tersebut.
 
+Jika integrasi sudah terpasang tetapi API Gateway tidak diizinkan memanggil Lambda, periksa resource-based policy. Bila kelas mengizinkan pengaturan policy fungsi, contoh berikut memberi izin pada API proyek untuk path peminjaman pada stage yang dipilih. Isi `ACCOUNT_ID` dan `STAGE` dengan nilai aktual. Pertahankan petik tunggal pada `'$default'`.
+
+```bash
+export ACCOUNT_ID='ID_AKUN_LAB'
+export STAGE='$default'
+aws lambda add-permission --function-name lab-loan-api-track-c \
+  --statement-id allow-track-c-http-api --action lambda:InvokeFunction \
+  --principal apigateway.amazonaws.com \
+  --source-arn "arn:aws:execute-api:${AWS_DEFAULT_REGION}:${ACCOUNT_ID}:${API_ID}/${STAGE}/*/peminjaman*"
+```
+
+Gunakan perintah itu hanya bila policy untuk API tersebut belum ada. Periksa kembali integrasi dan uji dengan data demo. Untuk kendala `execute-api:Invoke` pada identitas pemanggil, pakai identitas lab yang diizinkan atau ikuti metode pengujian yang ditetapkan dosen. Catat konfigurasi yang benar-benar dipakai pada bukti.
+
+
 ## 6. Uji HTTP dan ambil bukti DynamoDB
 
 **Tujuan:** membuktikan bahwa request dari laptop melewati API Gateway, mencapai Lambda, lalu membaca atau menulis DynamoDB.
