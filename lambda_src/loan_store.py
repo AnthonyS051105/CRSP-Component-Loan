@@ -81,7 +81,10 @@ class LoanStore:
                 TableName=self.table,
                 Key=encode({"pk": loan["pk"]}),
                 UpdateExpression="SET " + ", ".join(assignments),
-                ConditionExpression="#version = :current AND attribute_not_exists(waktuKembali)",
+                ConditionExpression=(
+                    "#version = :current AND attribute_not_exists(waktuKembali) "
+                    "AND attribute_not_exists(pengingatDiklaimPada)"
+                ),
                 ExpressionAttributeNames=names,
                 ExpressionAttributeValues=encode(values),
             )
@@ -125,7 +128,10 @@ class LoanStore:
             self.client.delete_item(
                 TableName=self.table,
                 Key=encode({"pk": loan["pk"]}),
-                ConditionExpression="attribute_exists(waktuKembali) AND #version = :current",
+                ConditionExpression=(
+                    "attribute_exists(waktuKembali) AND #version = :current "
+                    "AND attribute_not_exists(pengingatDiklaimPada)"
+                ),
                 ExpressionAttributeNames={"#version": "versi"},
                 ExpressionAttributeValues=encode({":current": loan["versi"]}),
             )
@@ -146,3 +152,36 @@ class LoanStore:
             ):
                 raise Conflict(message) from error
             raise
+
+    def claim_reminder(self, loan, stamp):
+        try:
+            self.client.update_item(
+                TableName=self.table,
+                Key=encode({"pk": loan["pk"]}),
+                UpdateExpression="SET pengingatDiklaimPada = :stamp",
+                ConditionExpression=(
+                    "versi = :version AND attribute_not_exists(waktuKembali) "
+                    "AND attribute_not_exists(pengingatTerkirimPada) "
+                    "AND attribute_not_exists(pengingatDiklaimPada)"
+                ),
+                ExpressionAttributeValues=encode({":stamp": stamp, ":version": loan["versi"]}),
+            )
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
+
+    def finish_reminder(self, loan, claim_stamp, sent_stamp=None):
+        values = {":claim": claim_stamp}
+        update = "REMOVE pengingatDiklaimPada"
+        if sent_stamp:
+            update = "SET pengingatTerkirimPada = :sent " + update
+            values[":sent"] = sent_stamp
+        self.client.update_item(
+            TableName=self.table,
+            Key=encode({"pk": loan["pk"]}),
+            UpdateExpression=update,
+            ConditionExpression="pengingatDiklaimPada = :claim",
+            ExpressionAttributeValues=encode(values),
+        )
