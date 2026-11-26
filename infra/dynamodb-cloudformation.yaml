@@ -1,0 +1,23 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  CRSP Track C - tabel transaksi peminjaman. Dipakai bila role login lab
+  tidak boleh menjalankan dynamodb:CreateTable. Deploy dengan service role
+  LabRole, misalnya:
+  aws cloudformation create-stack --stack-name crsp-track-c-ddb
+  --template-body file://infra/dynamodb-cloudformation.yaml
+  --role-arn arn:aws:iam::ACCOUNT_ID:role/LabRole --region us-east-1
+Resources:
+  LoanTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: lab-loan-track-c
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+Outputs:
+  TableName:
+    Value: !Ref LoanTable
