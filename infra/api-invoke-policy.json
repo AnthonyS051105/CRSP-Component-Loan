@@ -1,0 +1,13 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "execute-api:Invoke",
+    "Resource": [
+      "arn:aws:execute-api:REGION:ACCOUNT_ID:API_ID/STAGE/POST/peminjaman",
+      "arn:aws:execute-api:REGION:ACCOUNT_ID:API_ID/STAGE/GET/peminjaman",
+      "arn:aws:execute-api:REGION:ACCOUNT_ID:API_ID/STAGE/PATCH/peminjaman/*",
+      "arn:aws:execute-api:REGION:ACCOUNT_ID:API_ID/STAGE/DELETE/peminjaman/*"
+    ]
+  }]
+}

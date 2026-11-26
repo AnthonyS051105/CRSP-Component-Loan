@@ -1,0 +1,6 @@
+{
+  "TableName": "lab-loan-track-c",
+  "BillingMode": "PAY_PER_REQUEST",
+  "AttributeDefinitions": [{"AttributeName": "pk", "AttributeType": "S"}],
+  "KeySchema": [{"AttributeName": "pk", "KeyType": "HASH"}]
+}

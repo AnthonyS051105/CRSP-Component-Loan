@@ -1,0 +1,10 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /peminjaman",
+  "rawPath": "/peminjaman",
+  "rawQueryString": "",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {"method": "GET", "path": "/peminjaman"}
+  }
+}
