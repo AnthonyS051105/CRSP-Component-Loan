@@ -1,4 +1,4 @@
-# Panduan AWS Learner Lab untuk aplikasi web Track C
+# Panduan AWS Learner Lab untuk Website CRSP
 
 Mulai dengan tiga layanan inti dalam satu Region. API Gateway memberi URL untuk website dan route CRUD, Lambda menjalankan kode ketika dipanggil, dan DynamoDB menyimpan transaksi serta menjaga aturan satu peminjaman aktif per unit. Pengingat muncul di dashboard dengan tiga layanan ini. CloudWatch Logs membantu membaca log Lambda tanpa menambah komponen pada jalur request. Setelah alur inti lulus, gunakan Scheduler dan SES jika lab Anda mengizinkan pengiriman email terjadwal.
 
@@ -33,7 +33,7 @@ aws dynamodb create-table --cli-input-json file://infra/dynamodb-table.json
 aws dynamodb wait table-exists --table-name lab-loan-track-c
 ```
 
-Item `PINJAM#<uuid>` berisi transaksi. Item `AKTIF#<kode>` menandai unit yang masih dipinjam dan dilepas saat pengembalian. Penanda tidak ditampilkan di website.
+Katalog awal berasal dari `lambda_src/katalog_crsp.json`. Nama, tahun, asal proyek, dan kondisi dalam file tersebut merupakan contoh. Katalog dapat diganti dengan data yang sudah diverifikasi pengurus sebelum Lambda dikemas ulang. Item `PINJAM#<uuid>` berisi transaksi. Item `AKTIF#<kode>` menandai unit yang masih dipinjam dan dilepas saat pengembalian. Penanda tidak ditampilkan di website.
 
 ## 3. Siapkan Lambda Peminjaman dan halaman web
 
@@ -43,21 +43,22 @@ Item `PINJAM#<uuid>` berisi transaksi. Item `AKTIF#<kode>` menandai unit yang ma
 4. Di **Configuration → Environment variables**, set `TABLE_NAME=lab-loan-track-c`. Set `WEB_ACCESS_TOKEN` ke kode acak yang Anda buat sendiri dengan `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Salin kode itu ke konfigurasi Lambda dan simpan secara privat. Kode akses minimal 32 karakter. Jangan set `DDB_ENDPOINT_URL` di Lambda. Atur timeout aplikasi sekitar 15 detik.
 5. Buat Lambda Test event privat dari file `event/get-peminjaman.json`. Ganti bagian `ISI_KODE_AKSES_PETUGAS` di console dengan token Anda, lalu jalankan tes. Untuk tabel kosong, output menunjukkan `statusCode: 200` dan `body: "[]"`. Saat mengambil screenshot, tampilkan respons tes dan hindari bagian header yang berisi kode akses.
 
-Website hanya membutuhkan kode akses petugas, yang dikirim sebagai Bearer token melalui HTTPS. Lambda memvalidasinya sebelum menjalankan operasi CRUD. Kode akses tidak disimpan di source, pada URL, atau di browser storage. Petugas perlu masuk kembali setelah memuat ulang halaman. Mekanisme ini memakai satu kode akses untuk demo kelas. Akun petugas individual memerlukan mekanisme login terpisah.
+Katalog dapat dibaca tanpa kode akses. Dashboard pengurus menggunakan kode akses, yang dikirim sebagai Bearer token melalui HTTPS. Lambda memvalidasinya sebelum menjalankan operasi CRUD. Kode akses tidak disimpan di source, pada URL, atau di browser storage. Petugas perlu masuk kembali setelah memuat ulang halaman. Mekanisme ini memakai satu kode akses untuk demo kelas. Akun petugas individual memerlukan mekanisme login terpisah.
 
 ## 4. Buat HTTP API dan hubungkan website
 
-Di **API Gateway → Create API**, pilih **HTTP API**. Buat integrasi ke `lab-loan-api-track-c` dengan **payload 2.0**. Kaitkan kelima route berikut dengan fungsi yang sama.
+Di **API Gateway → Create API**, pilih **HTTP API**. Buat integrasi ke `lab-loan-api-track-c` dengan **payload 2.0**. Kaitkan enam route berikut dengan fungsi yang sama.
 
 | Route | Kegunaan |
 | --- | --- |
-| `GET /` | Membuka website petugas. HTML, CSS, dan JavaScript dikirim sebagai satu respons. |
+| `GET /` | Membuka website CRSP dengan katalog dan akses pengurus. |
+| `GET /katalog` | Membaca metadata contoh dan ketersediaan unit tanpa data peminjam. |
 | `GET /peminjaman` | Membaca daftar dari browser atau skrip uji. |
 | `POST /peminjaman` | Mencatat transaksi baru. |
 | `PATCH /peminjaman/{id}` | Memperbarui data atau mencatat pengembalian. |
 | `DELETE /peminjaman/{id}` | Menghapus transaksi yang sudah dikembalikan. |
 
-Atur authorizer API Gateway untuk route di atas ke **NONE**. `GET /` memang menyajikan layar masuk. Empat route CRUD tetap dilindungi oleh pemeriksaan token di Lambda. Jika pernah menggunakan paket versi sebelumnya yang memakai AWS_IAM pada route, ubah ke NONE pada kelima route versi web. Contoh CLI untuk satu route yang sudah ada:
+Atur authorizer API Gateway untuk route di atas ke **NONE**. `GET /` dan `GET /katalog` bersifat publik. Empat route CRUD tetap dilindungi oleh pemeriksaan token di Lambda. Jika pernah menggunakan paket versi sebelumnya yang memakai AWS_IAM pada route, ubah ke NONE pada keenam route versi CRSP. Contoh CLI untuk satu route yang sudah ada:
 
 ```bash
 aws apigatewayv2 get-routes --api-id 'ID_API' \
@@ -73,9 +74,9 @@ Pada **Stages**, cek `$default` dengan **Auto-deploy** atau deploy perubahan jik
 
 ## 5. Uji website dan catat bukti AWS
 
-1. Buka Invoke URL dan masukkan kode akses. Screenshot pertama bisa menunjukkan halaman daftar setelah berhasil masuk, tanpa merekam kode.
-2. Buat transaksi dengan kode `ESP32-003`, nama dan email demo, serta tenggat di masa depan. Form memakai WIB. Response API menyimpan UTC.
-3. Coba kode yang sama saat transaksi masih terbuka. Website menampilkan penolakan. Ubah nama lewat tombol **Edit**, lalu pilih **Kembalikan**. Status berpindah ke Dikembalikan. Jika perlu, catat peminjaman baru untuk unit yang sama untuk membuktikan unit tersedia kembali.
+1. Buka Invoke URL. Pastikan katalog tampil tanpa masuk. Di bagian Pengurus, masukkan kode akses. Simpan screenshot katalog dan dashboard tanpa merekam kode.
+2. Buat transaksi dengan kode `CRSP-ESP32-01`, nama dan email demo, serta tenggat di masa depan. Kartu katalog berubah dari Tersedia menjadi Dipinjam. Form memakai WIB. Respons API menyimpan UTC.
+3. Coba kode yang sama saat transaksi masih terbuka. Website menampilkan penolakan. Ubah nama lewat tombol **Edit**, lalu pilih **Kembalikan**. Status transaksi berpindah ke Dikembalikan dan kartu katalog kembali Tersedia. Jika perlu, catat peminjaman baru untuk membuktikan unit bisa dipinjam lagi.
 4. Tinggalkan satu catatan demo selesai untuk screenshot tabel DynamoDB. Cari item `PINJAM#<uuid>` dan cocokkan kode unit atau ID dengan hasil API.
 5. Jalankan skrip untuk merekam respons HTTP. Skrip akan meminta kode akses tanpa menampilkannya dan menyisakan satu catatan selesai bila opsi `--simpan-bukti` dipakai.
 
@@ -83,10 +84,10 @@ Pada **Stages**, cek `$default` dengan **Auto-deploy** atau deploy perubahan jik
 mkdir -p bukti
 set -o pipefail
 python scripts/uji_http.py --url 'HTTPS_INVOKE_URL' \
-  --region 'REGION_LAB' --simpan-bukti 2>&1 | tee bukti/uji-http-track-c.txt
+  --region 'REGION_LAB' --kode CRSP-ESP32-01 --simpan-bukti 2>&1 | tee bukti/uji-http-track-c.txt
 ```
 
-Skrip memeriksa 201 untuk create, 200 untuk read dan update, 409 untuk pinjaman ganda, 422 untuk input tidak valid, serta 204 untuk delete. Screenshot AWS yang perlu disimpan adalah daftar route dan integrasinya, output Lambda Test 200, execution role yang digunakan, item demo DynamoDB, dan website di Invoke URL. Simpan bukti aktual pada `Lampiran_Bukti_AWS_Track_C.docx`.
+Pilih dengan `--kode` unit contoh yang masih tersedia. Skrip memeriksa katalog publik serta 201 untuk create, 200 untuk read dan update, 409 untuk pinjaman ganda, 422 untuk input tidak valid, serta 204 untuk delete. Screenshot AWS yang perlu disimpan adalah daftar route dan integrasinya, output Lambda Test 200, execution role yang digunakan, item demo DynamoDB, dan website di Invoke URL. Simpan bukti aktual pada `Lampiran_Bukti_AWS_Track_C.docx`.
 
 ## 6. Sambungkan pengingat otomatis
 
@@ -94,7 +95,7 @@ Mulai dengan fungsi bernama `lab-loan-reminder-track-c`. Unggah ZIP Lambda yang 
 
 Untuk mengaktifkan email pada Learner Lab yang mendukungnya:
 
-1. Buka Amazon SES pada Region yang Anda pilih. Verifikasi identitas pengirim. Jika SES masih sandbox, verifikasi juga alamat penerima demo atau gunakan mailbox simulator. Isi email terverifikasi tersebut pada transaksi di website.
+1. Buka Amazon SES pada Region yang Anda pilih. Verifikasi identitas pengirim. Jika SES masih sandbox, verifikasi juga alamat penerima demo atau gunakan mailbox simulator. Isi email terverifikasi tersebut pada transaksi di website CRSP.
 2. Gunakan role yang memiliki `dynamodb:Scan`, `dynamodb:GetItem`, `dynamodb:UpdateItem`, dan `ses:SendEmail`. Contoh policy tersedia di `infra/lambda-reminder-policy.json`. Isi nama identitas pada ARN dengan email atau domain yang diverifikasi. Untuk log gunakan izin CloudWatch seperti pada fungsi Peminjaman.
 3. Set `SES_FROM_EMAIL` ke pengirim yang terverifikasi. Set `SES_REGION` jika SES berada di Region berbeda. Set `REMINDER_MODE=SEND` setelah akun dan izin pengiriman siap.
 4. Buka **EventBridge Scheduler → Create schedule**. Buat recurring schedule `rate(5 minutes)`. Matikan flexible time window bila ingin waktu demo lebih mudah diperkirakan. Targetnya Lambda `lab-loan-reminder-track-c` dengan payload kosong `{}`. Role Scheduler perlu mempercayai `scheduler.amazonaws.com` dan memiliki `lambda:InvokeFunction` pada fungsi pengingat. Template izin ada di `infra/scheduler-invoke-policy.json` dan trust policy ada di `infra/scheduler-trust-policy.json`. Isi placeholder Region dan akun, lalu sesuaikan nama schedule group jika memakai grup selain default. Gunakan role yang diizinkan kelas.

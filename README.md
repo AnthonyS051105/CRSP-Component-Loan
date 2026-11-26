@@ -1,6 +1,6 @@
-# Peminjaman Komponen Laboratorium dengan Pengingat Pengembalian Otomatis
+# Website Peminjaman Komponen CRSP KMTETI
 
-Proyek individu Komputasi Awan Week 12. Track C memakai Amazon API Gateway HTTP API, AWS Lambda, dan Amazon DynamoDB. Satu transaksi mewakili satu unit fisik. Unit hanya bisa dipinjam lagi setelah pengembalian dicatat.
+Proyek individu Komputasi Awan Week 12. Track C memakai Amazon API Gateway HTTP API, AWS Lambda, dan Amazon DynamoDB. CRSP (Capstone Resource Sharing Program) membantu mahasiswa DTETI memanfaatkan kembali modul, sensor, dan perangkat keras yang masih layak dari Capstone Project sebelumnya. Setiap transaksi mengacu pada satu unit fisik.
 
 ![Arsitektur peminjaman dan rencana pengingat](docs/Arsitektur_Track_C.png)
 
@@ -8,7 +8,11 @@ Panah 1 sampai 4 mengikuti request, operasi database, dan respons. Panah 5 sampa
 
 ## Website petugas
 
-Buka Invoke URL pada browser, masukkan kode akses petugas, lalu gunakan form dan tabel untuk mengelola peminjaman. Website memanggil empat route CRUD di origin yang sama. Route `GET /` menyajikan halaman website. Lambda memvalidasi kode akses pada setiap request data.
+Buka Invoke URL untuk melihat katalog publik dan status ketersediaan. Mahasiswa menggunakan kode unit untuk mengajukan peminjaman melalui kanal pengurus CRSP. Pengurus masuk dengan kode akses dan mencatat serah terima serta pengembalian.
+
+Route `GET /` menyajikan halaman dan `GET /katalog` menampilkan katalog serta membaca penanda pinjaman aktif dari DynamoDB. Hanya empat route transaksi yang memerlukan kode akses. Nama, email, dan riwayat peminjam tersedia di dashboard pengurus.
+
+Katalog pada `lambda_src/katalog_crsp.json` berisi data contoh. Sebelum menggunakannya dengan inventaris CRSP, ganti isi JSON dengan unit yang telah diverifikasi pengurus. Gunakan satu kode unik huruf kapital untuk setiap unit, pertahankan kode unit yang sudah memiliki riwayat, lalu kemas dan unggah ulang Lambda. Tandai `dataContoh` menjadi `false` setelah data nyata siap.
 
 ## Empat endpoint CRUD
 
