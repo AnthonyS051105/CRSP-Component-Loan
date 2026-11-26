@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from uuid import UUID, uuid4
 
@@ -94,18 +94,25 @@ def public_loan(item, now):
             "batasKembali", "waktuKembali", "pengingatTerkirimPada",
         )
     }
-    if data["pengingatTerkirimPada"]:
-        data["statusPengingat"] = "Terkirim"
-    elif "pengingatDiklaimPada" in item:
-        data["statusPengingat"] = "Dalam proses"
-    else:
-        data["statusPengingat"] = "Belum dikirim"
     if data["waktuKembali"] is not None:
         data["status"] = "Dikembalikan"
     elif data["batasKembali"] <= now:
         data["status"] = "Terlambat"
     else:
         data["status"] = "Aktif"
+
+    if data["pengingatTerkirimPada"]:
+        data["statusPengingat"] = "Terkirim"
+    elif "pengingatDiklaimPada" in item:
+        data["statusPengingat"] = "Dalam proses"
+    elif data["status"] == "Aktif" and data["batasKembali"] <= utc_text(
+        datetime.fromisoformat(now) + timedelta(hours=24)
+    ):
+        data["statusPengingat"] = "Segera jatuh tempo"
+    elif data["status"] == "Aktif":
+        data["statusPengingat"] = "Belum waktunya"
+    else:
+        data["statusPengingat"] = "Tidak dijadwalkan"
     return data
 
 
@@ -175,8 +182,21 @@ def route(event, store):
     return response(200, public_loan(loan, timestamp))
 
 
+def normalize_function_url(event):
+    if event.get("routeKey") != "$default" or event.get("version") != "2.0":
+        return event
+    http = (event.get("requestContext") or {}).get("http") or {}
+    method = http.get("method", "")
+    path = event.get("rawPath") or http.get("path", "")
+    match = re.fullmatch(r"/peminjaman/([^/]+)", path)
+    if match and method in {"PATCH", "DELETE"}:
+        return {**event, "routeKey": f"{method} /peminjaman/{{id}}", "pathParameters": {"id": match[1]}}
+    return {**event, "routeKey": f"{method} {path}"}
+
+
 def handler(event, _context):
     try:
+        event = normalize_function_url(event)
         if event.get("routeKey") == "GET /":
             return page_response()
         configured = os.environ.get("WEB_ACCESS_TOKEN", "")

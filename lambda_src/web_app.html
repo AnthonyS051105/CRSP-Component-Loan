@@ -44,6 +44,7 @@ th,td{text-align:left;padding:.62rem .48rem;border-bottom:1px solid #e5ece8;vert
 th{color:#455d65;background:#f4f8f5;font-size:.78rem;letter-spacing:.02em}
 td small{display:block;color:var(--muted);margin-top:.17rem;overflow-wrap:anywhere}
 .badge{display:inline-block;font-weight:720;font-size:.75rem;border-radius:999px;padding:.16rem .5rem;background:var(--mint);color:#215a36;white-space:nowrap}
+.badge[data-status="Segera jatuh tempo"]{background:#fff3ce;color:var(--gold);white-space:normal}
 .badge[data-status="Terlambat"]{background:#fbe7de;color:var(--coral)}
 .badge[data-status="Dikembalikan"]{background:#e8edf0;color:#36535f}
 .notice{margin:.85rem 0;padding:.65rem .8rem;border-radius:8px;background:var(--mint);color:#215a36}
@@ -199,8 +200,15 @@ function render() {
     badge.dataset.status = loan.status;
     badge.textContent = loan.status;
     row.insertCell().append(badge);
-    cell(row, loan.statusPengingat || "Belum dikirim",
+    const pengingat = cell(row, loan.statusPengingat || "Tidak dijadwalkan",
       loan.pengingatTerkirimPada ? time.format(new Date(loan.pengingatTerkirimPada)) : "");
+    if (loan.statusPengingat === "Segera jatuh tempo") {
+      const flag = document.createElement("span");
+      flag.className = "badge";
+      flag.dataset.status = loan.statusPengingat;
+      flag.textContent = loan.statusPengingat;
+      pengingat.replaceChildren(flag);
+    }
     const buttons = document.createElement("div");
     buttons.className = "actions";
     row.insertCell().append(buttons);
@@ -299,6 +307,9 @@ byId("cancel").addEventListener("click", resetForm);
 byId("search").addEventListener("input", render);
 byId("filter").addEventListener("change", render);
 byId("refresh").addEventListener("click", () => perform(async () => { await refresh(); message("Daftar diperbarui."); }));
+window.setInterval(() => {
+  if (token && !document.hidden) perform(refresh);
+}, 60000);
 </script>
 </body>
 </html>

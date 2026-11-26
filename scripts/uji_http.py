@@ -61,9 +61,11 @@ def exercise(request, keep=False):
 def build_requester(base_url, region):
     parsed = urlsplit(base_url)
     expected = rf"[a-z0-9]+\.execute-api\.{re.escape(region)}\.amazonaws\.com"
-    if (parsed.scheme != "https" or not re.fullmatch(expected, parsed.netloc)
+    function_url = rf"[a-z0-9]+\.lambda-url\.{re.escape(region)}\.on\.aws"
+    allowed_host = re.fullmatch(expected, parsed.netloc) or re.fullmatch(function_url, parsed.netloc)
+    if (parsed.scheme != "https" or not allowed_host
             or parsed.query or parsed.fragment):
-        raise ValueError("Gunakan Invoke URL HTTPS API Gateway di Region yang diberikan.")
+        raise ValueError("Gunakan Invoke URL API Gateway atau Lambda Function URL pada Region yang diberikan.")
     token = os.environ.get("WEB_ACCESS_TOKEN") or getpass.getpass("Kode akses petugas: ")
     if len(token) < 32:
         raise ValueError("Kode akses petugas harus diisi.")

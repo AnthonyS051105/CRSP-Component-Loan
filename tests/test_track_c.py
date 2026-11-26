@@ -109,6 +109,35 @@ class TrackCTest(unittest.TestCase):
             denied = handler({"routeKey": "GET /peminjaman", "headers": {"authorization": token}}, None)
             self.assertEqual(denied["statusCode"], 401)
 
+    def test_dashboard_reminder_without_ses_or_scheduler(self):
+        near = self.check("POST", "/peminjaman", 201, self.payload("DEKAT", hours=6))
+        far = self.check("POST", "/peminjaman", 201, self.payload("JAUH", hours=35))
+        self.assertEqual(near["statusPengingat"], "Segera jatuh tempo")
+        self.assertEqual(far["statusPengingat"], "Belum waktunya")
+        near = self.check("PATCH", f"/peminjaman/{near['id']}", 200, {"kembalikan": True})
+        self.assertEqual(near["statusPengingat"], "Tidak dijadwalkan")
+
+    def test_function_url_supports_page_and_protected_crud(self):
+        def invoke(method, path, data=None, authorize=True):
+            event = {
+                "version": "2.0", "routeKey": "$default", "rawPath": path,
+                "requestContext": {"http": {"method": method, "path": path}},
+            }
+            if authorize:
+                event["headers"] = {"authorization": "Bearer " + os.environ["WEB_ACCESS_TOKEN"]}
+            if data is not None:
+                event["body"] = json.dumps(data)
+            return handler(event, None)
+
+        self.assertEqual(invoke("GET", "/", authorize=False)["statusCode"], 200)
+        self.assertEqual(invoke("GET", "/peminjaman", authorize=False)["statusCode"], 401)
+        created = invoke("POST", "/peminjaman", self.payload())
+        self.assertEqual(created["statusCode"], 201)
+        loan_id = json.loads(created["body"])["id"]
+        result = invoke("PATCH", f"/peminjaman/{loan_id}", {"kembalikan": True})
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(invoke("DELETE", f"/peminjaman/{loan_id}")["statusCode"], 204)
+
     def test_send_reminder_and_publish_status(self):
         self.check("POST", "/peminjaman", 201, self.payload("DEKAT"))
         self.check("POST", "/peminjaman", 201, self.payload("JAUH", hours=35))
