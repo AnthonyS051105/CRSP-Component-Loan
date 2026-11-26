@@ -20,10 +20,11 @@ Pengiriman memakai Amazon SES jika diizinkan oleh lab. Fungsi mengecek ulang kel
 
 | File | Yang perlu diperhatikan |
 | --- | --- |
+| `lambda_src/web_app.html` | Form, daftar, filter, dan status di browser. JavaScript melakukan request terhadap route API di origin yang sama. |
 | `lambda_src/loan_api.py` | `handler` menangani error dan meneruskan event ke `route`. `read_body` membaca JSON dari API Gateway. `clean_values` mengubah kode ke huruf kapital, memvalidasi data, dan menormalisasi tenggat ke UTC. `public_loan` menghitung status serta membentuk respons tanpa atribut internal. |
 | `lambda_src/loan_store.py` | `create` menyimpan transaksi beserta penanda aktif. `return_item` memperbarui transaksi dan melepas penanda pada satu transaksi DynamoDB. `revise` dan `delete` memeriksa versi item agar perubahan lama tidak menimpa perubahan yang lebih baru. |
 | `lambda_src/reminder_preview.py` | `handler` membaca item transaksi dan menghitung kandidat dalam rentang 24 jam. Preview menunjukkan jumlah kandidat. Mode SEND memperbarui status di DynamoDB. |
 | `scripts/uji_http.py` | Membuat data demo, mengirim kode akses melalui HTTPS, serta memeriksa kode respons dan isi data. Opsi `--simpan-bukti` menyisakan satu transaksi selesai untuk screenshot DynamoDB. |
-| `infra/` | Definisi tabel dan contoh policy. Execution role mengatur tindakan Lambda terhadap DynamoDB. Policy pemanggil mengatur izin identitas yang mengirim request ke HTTP API. |
+| `infra/` | Definisi tabel dan contoh policy. Execution role mengatur tindakan Lambda terhadap DynamoDB. Role Scheduler mengontrol pemanggilan fungsi Pengingat. |
 
 Contoh dari awal sampai akhir. Petugas mengirim POST untuk ESP32-003. API Gateway meneruskan event ke Lambda. Lambda memvalidasi tenggat dan membuat UUID. DynamoDB menerima catatan pinjaman dan penanda aktif sekaligus. POST kedua dengan kode yang sama mendapat 409. Setelah petugas mengirim PATCH dengan `{"kembalikan": true}`, transaksi tetap tersimpan sebagai riwayat dan penanda aktif dilepas. POST berikutnya untuk ESP32-003 dapat berhasil.
