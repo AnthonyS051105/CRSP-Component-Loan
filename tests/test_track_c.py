@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -28,6 +29,8 @@ class TrackCTest(unittest.TestCase):
             AWS_SECRET_ACCESS_KEY="local",
             AWS_DEFAULT_REGION="us-east-1",
             TABLE_NAME="lab-loan-test-" + uuid4().hex,
+            WEB_ACCESS_TOKEN="token-demo-test-" + uuid4().hex,
+            REMINDER_MODE="PREVIEW",
         )
         if not endpoint:
             mock = mock_aws()
@@ -47,7 +50,10 @@ class TrackCTest(unittest.TestCase):
 
     def request(self, method, path, data=None, encode_body=False):
         parsed = urlsplit(path)
-        event = {"version": "2.0", "routeKey": f"{method} {parsed.path}"}
+        event = {
+            "version": "2.0", "routeKey": f"{method} {parsed.path}",
+            "headers": {"authorization": "Bearer " + os.environ["WEB_ACCESS_TOKEN"]},
+        }
         if parsed.query:
             event["queryStringParameters"] = dict(parse_qsl(parsed.query))
         if parsed.path.startswith("/peminjaman/"):
@@ -93,6 +99,38 @@ class TrackCTest(unittest.TestCase):
         self.assertEqual(preview({}, None)["kandidat"], 1)
         self.check("PATCH", f"/peminjaman/{near['id']}", 200, {"kembalikan": True})
         self.assertEqual(preview({}, None)["kandidat"], 0)
+
+    def test_website_and_authentication(self):
+        page = handler({"routeKey": "GET /"}, None)
+        self.assertEqual(page["statusCode"], 200)
+        self.assertIn("Peminjaman Komponen Laboratorium", page["body"])
+        self.assertIn("sha256-", page["headers"]["content-security-policy"])
+        for token in ("", "Bearer salah"):
+            denied = handler({"routeKey": "GET /peminjaman", "headers": {"authorization": token}}, None)
+            self.assertEqual(denied["statusCode"], 401)
+
+    def test_send_reminder_and_publish_status(self):
+        self.check("POST", "/peminjaman", 201, self.payload("DEKAT"))
+        self.check("POST", "/peminjaman", 201, self.payload("JAUH", hours=35))
+        with patch.dict(os.environ, {"REMINDER_MODE": "SEND", "SES_FROM_EMAIL": "lab@example.com"}):
+            with patch("reminder_preview.boto3.client") as mock_client:
+                self.assertEqual(preview({}, None)["terkirim"], 1)
+                self.assertEqual(preview({}, None)["terkirim"], 0)
+                mock_client.return_value.send_email.assert_called_once()
+        data = self.check("GET", "/peminjaman?kodeKomponen=DEKAT", 200)[0]
+        self.assertEqual(data["statusPengingat"], "Terkirim")
+        self.assertTrue(data["pengingatTerkirimPada"])
+
+    def test_uncertain_send_is_not_repeated(self):
+        self.check("POST", "/peminjaman", 201, self.payload("BELUM-PASTI"))
+        with patch.dict(os.environ, {"REMINDER_MODE": "SEND", "SES_FROM_EMAIL": "lab@example.com"}):
+            with patch("reminder_preview.boto3.client") as mock_client:
+                mock_client.return_value.send_email.side_effect = TimeoutError()
+                self.assertEqual(preview({}, None)["perluDiperiksa"], 1)
+                self.assertEqual(preview({}, None)["terkirim"], 0)
+                mock_client.return_value.send_email.assert_called_once()
+        data = self.check("GET", "/peminjaman?kodeKomponen=BELUM-PASTI", 200)[0]
+        self.assertEqual(data["statusPengingat"], "Dalam proses")
 
     @unittest.skipUnless(os.environ.get("DDB_ENDPOINT_URL"), "Konkuren diuji di DynamoDB Local")
     def test_parallel_create_allows_one_active_loan(self):
