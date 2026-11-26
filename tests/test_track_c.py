@@ -71,7 +71,7 @@ class TrackCTest(unittest.TestCase):
         self.assertEqual(status, expected, msg=result)
         return result
 
-    def payload(self, kode="LAB-003", hours=6):
+    def payload(self, kode="CRSP-ESP32-01", hours=6):
         return {
             "kodeKomponen": kode,
             "namaPeminjam": "Demo",
@@ -93,9 +93,9 @@ class TrackCTest(unittest.TestCase):
         self.check("GET", "/peminjaman?status=unknown", 422)
 
     def test_preview_and_return(self):
-        status, near = self.request("POST", "/peminjaman", self.payload("DEKAT"), encode_body=True)
+        status, near = self.request("POST", "/peminjaman", self.payload("CRSP-ESP32-01"), encode_body=True)
         self.assertEqual(status, 201)
-        self.check("POST", "/peminjaman", 201, self.payload("JAUH", hours=35))
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-DHT22-01", hours=35))
         self.assertEqual(preview({}, None)["kandidat"], 1)
         self.check("PATCH", f"/peminjaman/{near['id']}", 200, {"kembalikan": True})
         self.assertEqual(preview({}, None)["kandidat"], 0)
@@ -103,15 +103,32 @@ class TrackCTest(unittest.TestCase):
     def test_website_and_authentication(self):
         page = handler({"routeKey": "GET /"}, None)
         self.assertEqual(page["statusCode"], 200)
-        self.assertIn("Peminjaman Komponen Laboratorium", page["body"])
+        self.assertIn("Peminjaman Komponen CRSP", page["body"])
         self.assertIn("sha256-", page["headers"]["content-security-policy"])
         for token in ("", "Bearer salah"):
             denied = handler({"routeKey": "GET /peminjaman", "headers": {"authorization": token}}, None)
             self.assertEqual(denied["statusCode"], 401)
 
+    def test_catalog_is_public_tracks_availability_and_hides_borrower(self):
+        def item():
+            result = handler({"routeKey": "GET /katalog"}, None)
+            self.assertEqual(result["statusCode"], 200)
+            content = json.loads(result["body"])
+            self.assertTrue(content["dataContoh"])
+            self.assertNotIn("emailPeminjam", result["body"])
+            self.assertNotIn("idPeminjaman", result["body"])
+            return next(row for row in content["komponen"] if row["kodeKomponen"] == "CRSP-ESP32-01")
+
+        self.assertTrue(item()["tersedia"])
+        self.check("POST", "/peminjaman", 422, self.payload("TIDAK-TERDAFTAR"))
+        created = self.check("POST", "/peminjaman", 201, self.payload("crsp-esp32-01"))
+        self.assertFalse(item()["tersedia"])
+        self.check("PATCH", f"/peminjaman/{created['id']}", 200, {"kembalikan": True})
+        self.assertTrue(item()["tersedia"])
+
     def test_dashboard_reminder_without_ses_or_scheduler(self):
-        near = self.check("POST", "/peminjaman", 201, self.payload("DEKAT", hours=6))
-        far = self.check("POST", "/peminjaman", 201, self.payload("JAUH", hours=35))
+        near = self.check("POST", "/peminjaman", 201, self.payload("CRSP-ESP32-01", hours=6))
+        far = self.check("POST", "/peminjaman", 201, self.payload("CRSP-DHT22-01", hours=35))
         self.assertEqual(near["statusPengingat"], "Segera jatuh tempo")
         self.assertEqual(far["statusPengingat"], "Belum waktunya")
         near = self.check("PATCH", f"/peminjaman/{near['id']}", 200, {"kembalikan": True})
@@ -130,6 +147,7 @@ class TrackCTest(unittest.TestCase):
             return handler(event, None)
 
         self.assertEqual(invoke("GET", "/", authorize=False)["statusCode"], 200)
+        self.assertEqual(invoke("GET", "/katalog", authorize=False)["statusCode"], 200)
         self.assertEqual(invoke("GET", "/peminjaman", authorize=False)["statusCode"], 401)
         created = invoke("POST", "/peminjaman", self.payload())
         self.assertEqual(created["statusCode"], 201)
@@ -139,26 +157,26 @@ class TrackCTest(unittest.TestCase):
         self.assertEqual(invoke("DELETE", f"/peminjaman/{loan_id}")["statusCode"], 204)
 
     def test_send_reminder_and_publish_status(self):
-        self.check("POST", "/peminjaman", 201, self.payload("DEKAT"))
-        self.check("POST", "/peminjaman", 201, self.payload("JAUH", hours=35))
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-ESP32-01"))
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-DHT22-01", hours=35))
         with patch.dict(os.environ, {"REMINDER_MODE": "SEND", "SES_FROM_EMAIL": "lab@example.com"}):
             with patch("reminder_preview.boto3.client") as mock_client:
                 self.assertEqual(preview({}, None)["terkirim"], 1)
                 self.assertEqual(preview({}, None)["terkirim"], 0)
                 mock_client.return_value.send_email.assert_called_once()
-        data = self.check("GET", "/peminjaman?kodeKomponen=DEKAT", 200)[0]
+        data = self.check("GET", "/peminjaman?kodeKomponen=CRSP-ESP32-01", 200)[0]
         self.assertEqual(data["statusPengingat"], "Terkirim")
         self.assertTrue(data["pengingatTerkirimPada"])
 
     def test_uncertain_send_is_not_repeated(self):
-        self.check("POST", "/peminjaman", 201, self.payload("BELUM-PASTI"))
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-LCD-01"))
         with patch.dict(os.environ, {"REMINDER_MODE": "SEND", "SES_FROM_EMAIL": "lab@example.com"}):
             with patch("reminder_preview.boto3.client") as mock_client:
                 mock_client.return_value.send_email.side_effect = TimeoutError()
                 self.assertEqual(preview({}, None)["perluDiperiksa"], 1)
                 self.assertEqual(preview({}, None)["terkirim"], 0)
                 mock_client.return_value.send_email.assert_called_once()
-        data = self.check("GET", "/peminjaman?kodeKomponen=BELUM-PASTI", 200)[0]
+        data = self.check("GET", "/peminjaman?kodeKomponen=CRSP-LCD-01", 200)[0]
         self.assertEqual(data["statusPengingat"], "Dalam proses")
 
     @unittest.skipUnless(os.environ.get("DDB_ENDPOINT_URL"), "Konkuren diuji di DynamoDB Local")
