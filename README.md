@@ -20,9 +20,12 @@ Alur aktual: **Browser → Lambda Function URL → Lambda `lab-loan-api-track-c`
 | Lambda Function URL | Auth type `NONE`, payload 2.0, menggantikan API Gateway | Berjalan |
 | Amazon DynamoDB | `lab-loan-track-c`, partition key `pk` (String), On-demand | Berjalan |
 | AWS CloudFormation | Stack `crsp-track-c-ddb` dari [template tabel](infra/dynamodb-cloudformation.yaml) | Dipakai sekali untuk membuat tabel |
-| Amazon CloudWatch Logs | Log group bawaan fungsi Lambda | Dipakai untuk diagnosis |
+| AWS Lambda (Pengingat) | `lab-loan-reminder-track-c`, handler `reminder_preview.handler`, `REMINDER_MODE=PREVIEW` | Berjalan, membaca kandidat jatuh tempo dari tabel |
+| Amazon EventBridge | Rule `crsp-reminder-track-c`, `rate(5 minutes)`, target Lambda Pengingat | Terhubung, status `DISABLED` sampai jadwal disetujui |
+| Amazon CloudWatch Logs | Log group bawaan kedua fungsi Lambda | Dipakai untuk diagnosis |
 | Amazon API Gateway | HTTP API | Ditolak: `apigateway:POST` tidak diizinkan, termasuk untuk `LabRole` |
-| EventBridge Scheduler dan Amazon SES | Untuk pengingat email | Belum di-deploy. Week 12 memakai pengingat dashboard |
+| EventBridge Scheduler | Pengganti rule terjadwal | Ditolak: `scheduler:CreateSchedule`. Rule EventBridge dipakai sebagai pengganti |
+| Amazon SES | Email pengingat | Ditolak: `ses:SendEmail` dan `ses:CreateEmailIdentity`. Pengingat tampil di dashboard |
 
 Catatan penting dari deployment:
 
@@ -39,7 +42,20 @@ aws lambda add-permission --function-name lab-loan-api-track-c \
   --principal '*' --invoked-via-function-url
 ~~~
 
-`scripts/uji_http.py` lulus terhadap Function URL: katalog 200, tanpa kode akses 401, buat 201, pinjaman ganda 409, kembalikan 200, dan hapus 204. Sandbox menghapus seluruh resource saat sesi berakhir, sehingga URL berubah setiap kali deployment diulang.
+`scripts/uji_http.py` lulus terhadap Function URL: katalog 200, tanpa kode akses 401, buat 201, pinjaman ganda 409, kembalikan 200, dan hapus 204.
+
+### Memulihkan deployment setelah Start Lab
+
+Sandbox menghapus seluruh resource saat sesi berakhir, sehingga URL berubah setiap kali deployment diulang. `scripts/pulihkan_aws.sh` membuat ulang semua resource di atas dan aman dijalankan berulang.
+
+~~~bash
+scripts/pulihkan_aws.sh kredensial   # tempel blok AWS CLI dari AWS Details, lalu Ctrl-D
+scripts/pulihkan_aws.sh              # buat atau perbarui semua resource, lalu uji HTTP
+scripts/pulihkan_aws.sh status       # cek resource dan URL
+scripts/pulihkan_aws.sh simpan       # cadangkan isi tabel sebelum sesi habis
+~~~
+
+Kode akses, URL terakhir, dan cadangan tabel disimpan di `~/.config/crsp/` dengan izin 600, di luar repository. Cadangan hanya dipulihkan ke tabel yang masih kosong agar data yang lebih baru tidak tertimpa.
 
 ## Website petugas
 
