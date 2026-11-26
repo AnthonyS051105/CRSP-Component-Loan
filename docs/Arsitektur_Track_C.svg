@@ -45,7 +45,7 @@
       <g font-size="16" fill="#355771">
         <text x="270" y="123">HTTPS</text>
         <text x="598" y="123">Invoke</text>
-        <text x="910" y="123">Baca dan tulis</text>
+        <text x="910" y="123">Data</text>
         <text x="910" y="161">Izin IAM</text>
         <text x="776" y="207" text-anchor="start">Log fungsi</text>
       </g>
