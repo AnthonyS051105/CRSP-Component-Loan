@@ -6,17 +6,8 @@ bukti/
 dist/
 *.pem
 
-# Berkas konteks dan artefak lokal pada root proyek
-/Prompt_Awal_Local_Agent_CRSP*.md
-/Rencana_dan_Panduan_AWS_CRSP_Week12*.md
-/MULAI_DI_SINI*.md
-/Hasil_Uji_Lokal*.txt
 /*.docx
 /*.pdf
-/*.bundle
-/*.zip
-/source/
-/repo/
 
 # Konfigurasi lokal tambahan
 /.aws/
