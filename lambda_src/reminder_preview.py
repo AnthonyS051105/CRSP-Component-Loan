@@ -30,7 +30,7 @@ def send(client, sender, loan):
         FromEmailAddress=sender,
         Destination={"ToAddresses": [loan["emailPeminjam"]]},
         Content={"Simple": {
-            "Subject": {"Data": "Pengingat pengembalian komponen laboratorium", "Charset": "UTF-8"},
+            "Subject": {"Data": "Pengingat pengembalian komponen CRSP", "Charset": "UTF-8"},
             "Body": {"Text": {
                 "Data": (
                     f"Halo {loan['namaPeminjam']},\n\n"

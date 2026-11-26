@@ -6,6 +6,6 @@ output = root / "dist" / "lambda-track-c.zip"
 output.parent.mkdir(exist_ok=True)
 with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
     for filename in sorted((root / "lambda_src").iterdir()):
-        if filename.suffix in {".py", ".html"}:
+        if filename.suffix in {".py", ".html", ".json"}:
             archive.write(filename, arcname=filename.name)
 print(output)

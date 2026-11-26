@@ -1,0 +1,11 @@
+{
+  "dataContoh": true,
+  "komponen": [
+    {"kodeKomponen":"CRSP-ESP32-01","nama":"ESP32 DevKit","kategori":"Mikrokontroler","asalProyek":"Pemantauan ruang","tahunCapstone":2025,"kondisi":"Layak pakai"},
+    {"kodeKomponen":"CRSP-UNO-01","nama":"Arduino Uno","kategori":"Mikrokontroler","asalProyek":"Kendali penyiraman","tahunCapstone":2024,"kondisi":"Layak pakai"},
+    {"kodeKomponen":"CRSP-HCSR04-01","nama":"Sensor ultrasonik HC-SR04","kategori":"Sensor","asalProyek":"Pemantauan kapasitas tangki","tahunCapstone":2025,"kondisi":"Layak pakai"},
+    {"kodeKomponen":"CRSP-DHT22-01","nama":"Sensor suhu DHT22","kategori":"Sensor","asalProyek":"Pemantauan ruang","tahunCapstone":2025,"kondisi":"Layak pakai"},
+    {"kodeKomponen":"CRSP-LCD-01","nama":"LCD 16×2 I2C","kategori":"Modul","asalProyek":"Panel informasi meja","tahunCapstone":2024,"kondisi":"Layak pakai"},
+    {"kodeKomponen":"CRSP-BRD-01","nama":"Breadboard 830 titik","kategori":"Perlengkapan","asalProyek":"Kit prototipe pengukuran","tahunCapstone":2024,"kondisi":"Layak pakai"}
+  ]
+}

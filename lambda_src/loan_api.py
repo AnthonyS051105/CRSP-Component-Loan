@@ -6,6 +6,7 @@ import os
 import re
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import boto3
@@ -30,6 +31,23 @@ class InvalidInput(Exception):
 def get_store():
     client = boto3.client("dynamodb", endpoint_url=os.environ.get("DDB_ENDPOINT_URL"))
     return LoanStore(client, os.environ["TABLE_NAME"])
+
+
+@lru_cache
+def load_catalog():
+    content = json.loads(Path(__file__).with_name("katalog_crsp.json").read_text(encoding="utf-8"))
+    fields = ("kodeKomponen", "nama", "kategori", "asalProyek", "tahunCapstone", "kondisi")
+    items = [{field: item[field] for field in fields} for item in content["komponen"]]
+    return bool(content["dataContoh"]), {item["kodeKomponen"]: item for item in items}
+
+
+def catalog_response(store):
+    is_demo, items = load_catalog()
+    catalog = [
+        {**item, "tersedia": not store.has_active_loan(code)}
+        for code, item in items.items()
+    ]
+    return response(200, {"dataContoh": is_demo, "komponen": catalog})
 
 
 def utc_text(timestamp):
@@ -132,13 +150,16 @@ def route(event, store):
         data = read_body(event)
         if set(data) != FIELDS:
             raise InvalidInput("Isi kodeKomponen, namaPeminjam, emailPeminjam, dan batasKembali.")
+        values = clean_values(data, now)
+        if values["kodeKomponen"] not in load_catalog()[1]:
+            raise InvalidInput("Kode komponen tidak terdaftar dalam katalog CRSP.")
         loan_id = str(uuid4())
         item = {
             "pk": f"PINJAM#{loan_id}",
             "id": loan_id,
             "waktuPinjam": timestamp,
             "versi": 1,
-            **clean_values(data, now),
+            **values,
         }
         store.create(item)
         return response(201, public_loan(item, timestamp))
@@ -199,6 +220,8 @@ def handler(event, _context):
         event = normalize_function_url(event)
         if event.get("routeKey") == "GET /":
             return page_response()
+        if event.get("routeKey") == "GET /katalog":
+            return catalog_response(get_store())
         configured = os.environ.get("WEB_ACCESS_TOKEN", "")
         if len(configured) < 32 or not configured.isascii():
             return response(503, {"pesan": "Akses petugas belum dikonfigurasi."})

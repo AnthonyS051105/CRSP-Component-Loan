@@ -9,14 +9,13 @@ from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
-from uuid import uuid4
 
 
 
-def exercise(request, keep=False):
+def exercise(request, keep=False, code="CRSP-ESP32-01"):
     now = datetime.now(UTC)
     demo = {
-        "kodeKomponen": f"ESP32-{uuid4().hex[:8].upper()}",
+        "kodeKomponen": code.strip().upper(),
         "namaPeminjam": "Peminjam Demo",
         "emailPeminjam": "demo@example.com",
         "batasKembali": (now + timedelta(hours=12)).isoformat(),
@@ -27,8 +26,11 @@ def exercise(request, keep=False):
         if not valid:
             raise RuntimeError(reason)
 
-    empty = request("GET", list_path, 200)
-    require(empty == [], "Data demo seharusnya belum ada.")
+    catalog = request("GET", "/katalog", 200)["komponen"]
+    unit = next((item for item in catalog if item["kodeKomponen"] == demo["kodeKomponen"]), None)
+    require(unit is not None and unit["tersedia"], "Pilih unit katalog yang tersedia melalui --kode.")
+    baseline = request("GET", list_path, 200)
+    baseline_ids = {item["id"] for item in baseline}
     request("POST", "/peminjaman", 422, {**demo, "batasKembali": (now - timedelta(days=1)).isoformat()})
     created = request("POST", "/peminjaman", 201, demo)
     first = f"/peminjaman/{created['id']}"
@@ -36,7 +38,7 @@ def exercise(request, keep=False):
     request("POST", "/peminjaman", 409, {**demo, "kodeKomponen": demo["kodeKomponen"].lower()})
     request("DELETE", first, 409)
     read = request("GET", list_path, 200)
-    require([item["id"] for item in read] == [created["id"]], "Daftar tidak berisi transaksi baru.")
+    require({item["id"] for item in read} == baseline_ids | {created["id"]}, "Daftar tidak berisi transaksi baru.")
     updated = request("PATCH", first, 200, {"namaPeminjam": "Peminjam Demo Revisi"})
     require(updated["namaPeminjam"] == "Peminjam Demo Revisi", "Nama peminjam belum berubah.")
     returned = request("PATCH", first, 200, {"kembalikan": True})
@@ -54,7 +56,7 @@ def exercise(request, keep=False):
     else:
         request("DELETE", first, 204)
         request("DELETE", first, 404)
-        require(request("GET", list_path, 200) == [], "Data demo masih ditemukan.")
+        require({item["id"] for item in request("GET", list_path, 200)} == baseline_ids, "Data demo masih ditemukan.")
     print("Semua pemeriksaan HTTP lulus.")
 
 
@@ -96,9 +98,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True, help="Invoke URL, termasuk stage bila digunakan")
     parser.add_argument("--region", required=True)
+    parser.add_argument("--kode", default="CRSP-ESP32-01", help="Kode unit katalog yang masih tersedia")
     parser.add_argument("--simpan-bukti", action="store_true", help="Simpan satu catatan demo selesai")
     args = parser.parse_args()
     try:
-        exercise(build_requester(args.url, args.region), args.simpan_bukti)
+        exercise(build_requester(args.url, args.region), args.simpan_bukti, args.kode)
     except (RuntimeError, URLError, ValueError) as error:
         raise SystemExit(f"Uji belum lulus. {error}") from error

@@ -25,6 +25,15 @@ class LoanStore:
         self.client = client
         self.table = table
 
+    def has_active_loan(self, code):
+        response = self.client.get_item(
+            TableName=self.table,
+            Key=encode({"pk": f"AKTIF#{code}"}),
+            ProjectionExpression="pk",
+            ConsistentRead=True,
+        )
+        return "Item" in response
+
     def get(self, loan_id):
         response = self.client.get_item(
             TableName=self.table,
