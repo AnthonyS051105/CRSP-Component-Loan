@@ -8,7 +8,7 @@ def page_response():
     html = Path(__file__).with_name("web_app.html").read_text(encoding="utf-8")
 
     def inline_hash(tag):
-        code = re.search(rf"<{tag}>(.*?)</{tag}>", html, re.D)[1]
+        code = re.search(rf"<{tag}>(.*?)</{tag}>", html, re.DOTALL)[1]
         digest = hashlib.sha256(code.encode("utf-8")).digest()
         return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
 
