@@ -14,6 +14,7 @@
 #   ~/.config/crsp/web_access_token   kode akses pengurus, dibuat otomatis bila belum ada
 #   ~/.config/crsp/function_url       URL website terakhir
 #   ~/.config/crsp/backup-ddb.json    cadangan item DynamoDB dari perintah "simpan"
+#   ~/.config/crsp/email_pengurus     email penerima ringkasan pengingat SNS (opsional)
 set -euo pipefail
 
 REGION="${REGION:-us-east-1}"
@@ -22,11 +23,15 @@ STACK="crsp-track-c-ddb"
 API_FN="lab-loan-api-track-c"
 REM_FN="lab-loan-reminder-track-c"
 RULE="crsp-reminder-track-c"
+TOPIC_NAME="crsp-pengingat-track-c"
+# Pengganti throttling API Gateway: request di atas batas ini dijawab HTTP 429.
+API_RESERVED_CONCURRENCY=10
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONF="$HOME/.config/crsp"
 TOKEN_FILE="$CONF/web_access_token"
 URL_FILE="$CONF/function_url"
 BACKUP_FILE="$CONF/backup-ddb.json"
+EMAIL_FILE="$CONF/email_pengurus"
 ZIP="$ROOT/dist/lambda-track-c.zip"
 
 umask 077
@@ -159,6 +164,35 @@ pastikan_function_url() {
   ok "dua izin publik terpasang"
 }
 
+batasi_concurrency() {
+  aws_ lambda put-function-concurrency --function-name "$API_FN" \
+    --reserved-concurrent-executions "$API_RESERVED_CONCURRENCY" >/dev/null
+  ok "reserved concurrency $API_RESERVED_CONCURRENCY (kelebihan request dijawab 429)"
+}
+
+# SNS menggantikan SES yang ditolak akun lab. Ringkasan dikirim ke email pengurus.
+pastikan_topic() {
+  info "SNS topic $TOPIC_NAME"
+  TOPIC_ARN="$(aws_ sns create-topic --name "$TOPIC_NAME" --query TopicArn --output text)"
+  ok "topic siap"
+  if [[ ! -s "$EMAIL_FILE" ]]; then
+    echo "         belum ada email pengurus. Isi $EMAIL_FILE lalu jalankan ulang skrip ini."
+    return 0
+  fi
+  local email status
+  email="$(tr -d '[:space:]' < "$EMAIL_FILE")"
+  status="$(aws_ sns list-subscriptions-by-topic --topic-arn "$TOPIC_ARN" --output text \
+    --query "Subscriptions[?Endpoint=='$email'].SubscriptionArn | [0]")"
+  if [[ "$status" == "None" || -z "$status" ]]; then
+    aws_ sns subscribe --topic-arn "$TOPIC_ARN" --protocol email --notification-endpoint "$email" >/dev/null
+    echo "         email konfirmasi dikirim ke $email. Klik 'Confirm subscription' agar ringkasan diterima."
+  elif [[ "$status" == "PendingConfirmation" ]]; then
+    echo "         langganan $email menunggu konfirmasi. Cek inbox atau folder spam."
+  else
+    ok "langganan $email aktif"
+  fi
+}
+
 pastikan_rule() {
   info "EventBridge rule $RULE"
   local state="DISABLED"
@@ -230,8 +264,11 @@ cmd_deploy() {
   local token_json
   token_json="$(python3 -c 'import json,sys; print(json.dumps(open(sys.argv[1]).read().strip()))' "$TOKEN_FILE")"
   pastikan_fungsi "$API_FN" loan_api.handler 15 "{\"TABLE_NAME\": \"$TABLE\", \"WEB_ACCESS_TOKEN\": $token_json}"
+  batasi_concurrency
   pastikan_function_url
-  pastikan_fungsi "$REM_FN" reminder_preview.handler 90 "{\"TABLE_NAME\": \"$TABLE\", \"REMINDER_MODE\": \"PREVIEW\"}"
+  pastikan_topic
+  pastikan_fungsi "$REM_FN" reminder_preview.handler 90 \
+    "{\"TABLE_NAME\": \"$TABLE\", \"REMINDER_MODE\": \"SNS\", \"SNS_TOPIC_ARN\": \"$TOPIC_ARN\"}"
   pastikan_rule
   pulihkan_data
   uji_http
@@ -262,6 +299,14 @@ cmd_status() {
     ok "rule $RULE, status $(aws_ events describe-rule --name "$RULE" --query State --output text)"
   else
     echo "  [ -- ] rule $RULE belum ada"
+  fi
+  local topic
+  topic="$(aws_ sns list-topics --output text --query "Topics[?ends_with(TopicArn, ':$TOPIC_NAME')].TopicArn | [0]")"
+  if [[ "$topic" != "None" && -n "$topic" ]]; then
+    ok "topic $TOPIC_NAME, langganan terkonfirmasi: $(aws_ sns get-topic-attributes --topic-arn "$topic" \
+      --query Attributes.SubscriptionsConfirmed --output text)"
+  else
+    echo "  [ -- ] topic $TOPIC_NAME belum ada"
   fi
   if cek_ada aws_ lambda get-function-url-config --function-name "$API_FN"; then
     FUNCTION_URL="$(aws_ lambda get-function-url-config --function-name "$API_FN" --query FunctionUrl --output text)"
