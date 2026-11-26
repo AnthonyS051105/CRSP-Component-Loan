@@ -4,9 +4,9 @@ Proyek individu Komputasi Awan Week 12, Track C Serverless. CRSP (Capstone Resou
 
 Rancangan awal memakai Amazon API Gateway HTTP API, AWS Lambda, dan Amazon DynamoDB. Pada akun AWS Academy Sandbox, pembuatan API Gateway ditolak, sehingga deployment Week 12 memakai **Lambda Function URL** sebagai pintu masuk HTTP. Kode Lambda dan kontrak API tidak berubah.
 
-![Arsitektur peminjaman dan rencana pengingat](docs/Arsitektur_Track_C.png)
+![Arsitektur deployment Week 12](docs/Arsitektur_Track_C.png)
 
-Diagram menunjukkan rancangan awal dengan API Gateway. Panah 1 sampai 4 mengikuti request, operasi database, dan respons. Panah 5 sampai 8 menunjukkan alur pemicu terjadwal, akses tabel yang sama, dan pengiriman email. Ikon berasal dari [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
+Diagram menunjukkan deployment yang berjalan di AWS Academy Sandbox. Panah 1 sampai 4 mengikuti request lewat Function URL, operasi DynamoDB dengan izin `LabRole`, dan respons. Panah 5 sampai 8 menunjukkan EventBridge rule memicu Lambda Pengingat, akses tabel yang sama, publish ke SNS, dan email ringkasan ke pengurus. Rancangan ideal dengan API Gateway, EventBridge Scheduler, dan SES tersedia di [docs/Arsitektur_Ideal_Track_C.png](docs/Arsitektur_Ideal_Track_C.png). Ikon berasal dari [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
 
 ## Deployment Week 12
 
