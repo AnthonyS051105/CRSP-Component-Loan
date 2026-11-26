@@ -2,6 +2,12 @@
 
 Petugas mencatat satu unit fisik per transaksi. Kode seperti ESP32-003 mengacu pada label satu unit. Petugas menyimpan identitas peminjam dan tenggat, lalu mencatat pengembalian setelah menerima barang. Unit tetap dipinjam ketika terlambat dan baru tersedia lagi setelah pengembalian dicatat.
 
+## Service yang dibangun
+
+**Website dan API Peminjaman.** Satu Lambda menyajikan halaman web dan menjalankan API. API Gateway memberi URL HTTPS, lalu DynamoDB menyimpan data. Pengingat pada dashboard dihitung dari tenggat tanpa layanan tambahan.
+
+**Pengingat Pengembalian.** Lambda terpisah memeriksa kandidat dan dapat mengirim email lewat SES. EventBridge Scheduler menjadi pemicunya jika akun lab mengizinkan. Jika Scheduler ditolak, periksa izin EventBridge scheduled rule. Jika email tidak bisa digunakan, tampilkan pengingat melalui dashboard dengan layanan inti.
+
 ## Alur API dan penyimpanan
 
 Website dan API berasal dari Invoke URL yang sama. API Gateway HTTP API meneruskan request ke Lambda melalui proxy payload versi 2.0. Lambda menyajikan halaman pada GET / dan memeriksa kode akses Bearer sebelum memproses empat route CRUD. Policy pada fungsi mengizinkan API Gateway untuk memanggilnya. Execution role Lambda mengizinkan operasi yang diperlukan pada tabel DynamoDB dan penulisan log di CloudWatch.

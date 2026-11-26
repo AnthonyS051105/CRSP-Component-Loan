@@ -1,6 +1,6 @@
 # Panduan AWS Learner Lab untuk aplikasi web Track C
 
-Hasil akhir yang diuji adalah website petugas dengan alur **browser → API Gateway → AWS Lambda → DynamoDB**. Fungsi terpisah dapat memeriksa tenggat secara otomatis melalui EventBridge Scheduler dan mengirim email dengan Amazon SES jika akun lab mengizinkannya.
+Mulai dengan tiga layanan inti dalam satu Region. API Gateway memberi URL untuk website dan route CRUD, Lambda menjalankan kode ketika dipanggil, dan DynamoDB menyimpan transaksi serta menjaga aturan satu peminjaman aktif per unit. Pengingat muncul di dashboard dengan tiga layanan ini. CloudWatch Logs membantu membaca log Lambda tanpa menambah komponen pada jalur request. Setelah alur inti lulus, gunakan Scheduler dan SES jika lab Anda mengizinkan pengiriman email terjadwal.
 
 ## 1. Siapkan source code dan sesi AWS
 
@@ -14,7 +14,7 @@ git log --oneline
 
 Buat repository GitHub kosong yang bisa diakses penilai. Ganti USERNAME, lalu jalankan `git remote set-url origin https://github.com/USERNAME/lab-loan-track-c.git` dan `git push -u origin main`. Salinan source juga ada di `source/` dalam ZIP.
 
-Buka Learner Lab dari kelas, pilih **Start Lab**, lalu buka AWS Console setelah sesi siap. Gunakan satu Region yang diizinkan untuk DynamoDB, Lambda, API Gateway, dan Scheduler. Gunakan AWS CLI v2 untuk perintah opsional. Jika Anda memakainya, ambil kredensial sementara yang mencakup access key, secret key, dan session token dari portal, lalu set profilnya di luar repository.
+Buka Learner Lab dari kelas, pilih **Start Lab**, lalu buka AWS Console setelah sesi siap. Cek daftar layanan dan Region yang didukung di materi lab. Gunakan satu Region yang diizinkan untuk DynamoDB, Lambda, API Gateway, dan layanan pengingat jika tersedia. Gunakan AWS CLI v2 untuk perintah opsional. Jika Anda memakainya, ambil kredensial sementara yang mencakup access key, secret key, dan session token dari portal, lalu set profilnya di luar repository.
 
 ```bash
 export AWS_PROFILE=learner-lab
@@ -102,7 +102,21 @@ Untuk mengaktifkan email pada Learner Lab yang mendukungnya:
 
 Fungsi memilih pinjaman yang tenggatnya masih di masa depan dan maksimal 24 jam lagi. DynamoDB mencegah dua invocation memproses transaksi yang sama. Jika hasil permintaan ke SES tidak pasti, klaim pengiriman tetap tersimpan agar pesan tidak dikirim ulang otomatis. Lihat log sebelum membersihkan klaim di DynamoDB. Jangan bersihkan klaim tanpa memastikan hasil pengiriman.
 
-Jika SES atau Scheduler tidak diizinkan kelas, gunakan hasil preview untuk menunjukkan alur logika dan nyatakan batasannya. Klaim email terkirim hanya jika SES benar-benar digunakan. Jadwal demo dapat dinonaktifkan setelah pengujian sesuai arahan kelas.
+Jika SES tidak diizinkan, website tetap menampilkan tanda **Segera jatuh tempo** pada peminjaman aktif yang akan jatuh tempo dalam 24 jam. Dashboard mengambil data ulang setiap menit selama halaman terbuka dan aktif sesudah petugas masuk. Jalur ini memberi pengingat kepada petugas saat menggunakan website dan tidak mengirim email kepada peminjam. Untuk bukti, buat transaksi demo dengan tenggat beberapa jam ke depan, lalu tangkap layar tanda tersebut.
+
+Jika Scheduler ditolak tetapi SES dan EventBridge **scheduled rule** diizinkan, gunakan satu rule pada event bus default dengan `rate(5 minutes)` dan target Lambda Pengingat. Rule terjadwal adalah fitur legacy dan hanya dipakai sebagai substitusi Scheduler. Pastikan resource-based policy Lambda mengizinkan `events.amazonaws.com` memanggil fungsi dengan source ARN rule proyek. Buat satu mekanisme jadwal saja. Jika keduanya tidak diizinkan, jalankan Lambda Test untuk preview atau gunakan pengingat dashboard. Jadwal demo dapat dinonaktifkan setelah pengujian sesuai arahan kelas.
+
+### Jika layanan inti dibatasi
+
+| Hambatan | Langkah dan perubahan desain |
+| --- | --- |
+| AWS menolak HTTP API di Region yang dipilih | Cek Region yang diizinkan oleh kelas. Jika HTTP API tetap tidak tersedia dan dosen mengizinkan perubahan desain, gunakan Lambda Function URL bila diizinkan lab. Aktifkan URL pada fungsi Peminjaman dengan auth type NONE. URL publik menampilkan halaman masuk dan Lambda tetap meminta kode akses pada CRUD. Console dapat menyiapkan policy pemanggilan Function URL. Jika IAM lab menolaknya, jangan gunakan URL tersebut. ZIP mendukung bentuk event Function URL. Ganti Invoke URL pada skrip uji dan dokumentasikan bukti URL. |
+| Lambda dapat dibuat tetapi gagal membaca atau menulis tabel | Periksa Region, nama tabel, dan execution role yang disediakan lab. Buat satu tabel sebagai uji nyata, jalankan Lambda Test, lalu lakukan POST dan GET dari website. Melihat nama layanan di console saja belum membuktikan izin operasi. |
+| DynamoDB tidak diizinkan | Ajukan pengganti penyimpanan kepada dosen. Salah satu rancangan demo kecil adalah private S3 bucket dengan satu objek JSON, conditional write menggunakan ETag, serta percobaan ulang saat data berubah. Jalur yang diusulkan adalah browser → API Gateway → Lambda → S3. Pengganti ini memerlukan perubahan kode penyimpanan dan izin, sehingga paket Week 12 memakai DynamoDB. |
+| Lambda tidak diizinkan | Periksa Region dan role yang disediakan. Jika fungsi memang tidak dapat dibuat, minta persetujuan untuk konfigurasi Learner Lab lain atau penggunaan Track B yang sudah disiapkan. Kode Track C pada paket ini membutuhkan Lambda. |
+| CloudWatch Logs tidak dapat dibuka | Simpan respons Lambda Test, bukti route, output HTTP, dan item DynamoDB. Catat keterbatasan akses log. |
+
+Izin AWS Academy mengikuti kelas dan Region. Arsitektur inti dianggap terverifikasi setelah tabel Active, Lambda Test lulus, dan website berhasil membuat serta membaca transaksi pada sesi Learner Lab Anda.
 
 ## 7. Jalankan lokal bila ingin memeriksa sebelum deployment
 
@@ -129,4 +143,7 @@ Tautkan repository yang bisa diakses penilai. Lampirkan bukti web, Lambda Test, 
 - [Izin akses transaksi DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html)
 - [EventBridge Scheduler untuk Lambda](https://docs.aws.amazon.com/lambda/latest/dg/with-eventbridge-scheduler.html)
 - [Amazon SES sandbox](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)
+- [EventBridge scheduled rule](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-rule-schedule.html)
+- [Lambda Function URL](https://docs.aws.amazon.com/lambda/latest/dg/urls-invocation.html)
+- [Amazon S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)
 - [DynamoDB Local](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.DownloadingAndRunning.html)
