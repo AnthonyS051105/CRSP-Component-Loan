@@ -18,26 +18,26 @@
     <g fill="#ffffff" stroke="#91b0c9" stroke-width="2">
       <rect x="24" y="100" width="188" height="81" rx="12"/>
       <rect x="330" y="100" width="220" height="81" rx="12"/>
-      <rect x="646" y="100" width="217" height="81" rx="12"/>
+      <rect x="637" y="100" width="235" height="81" rx="12"/>
       <rect x="959" y="100" width="195" height="81" rx="12"/>
       <rect x="646" y="221" width="217" height="31" rx="8"/>
     </g>
     <g fill="none" stroke="#28597a" stroke-width="2.6" marker-end="url(#arr)">
       <path d="M218 139 H322"/>
-      <path d="M556 139 H638"/>
-      <path d="M869 139 H951" marker-start="url(#arr)"/>
+      <path d="M556 139 H630"/>
+      <path d="M878 139 H951" marker-start="url(#arr)"/>
       <path d="M754.5 185 V215"/>
     </g>
     <g text-anchor="middle">
       <g font-size="20" font-weight="bold">
         <text x="118" y="134">Petugas lab</text>
         <text x="440" y="134">API Gateway</text>
-        <text x="754.5" y="134">Lambda Peminjaman</text>
+        <text x="754.5" y="134" font-size="18">Lambda Peminjaman</text>
         <text x="1056.5" y="134">DynamoDB</text>
       </g>
       <g font-size="18" fill="#355771">
         <text x="118" y="160">Request SigV4</text>
-        <text x="440" y="160">HTTP API dan AWS IAM</text>
+        <text x="440" y="160">HTTP API, AWS IAM</text>
         <text x="754.5" y="160">Validasi dan CRUD</text>
         <text x="1056.5" y="160">Tabel peminjaman</text>
         <text x="754.5" y="242">CloudWatch Logs</text>
