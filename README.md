@@ -87,12 +87,12 @@ Kirim `kodeKomponen`, `namaPeminjam`, `emailPeminjam`, dan `batasKembali` pada P
 
 ## Menjalankan proyek
 
-1. Ikuti [panduan AWS Learner Lab](docs/PANDUAN_AWS.md) untuk menyiapkan DynamoDB, Lambda, dan HTTP API. Jika `CreateTable` atau API Gateway ditolak, pakai langkah pada bagian Deployment Week 12 di atas.
+1. Ikuti [panduan deployment](docs/PANDUAN_AWS.md) untuk menyiapkan DynamoDB, Lambda, Function URL, dan jalur pengingat. Semua langkahnya juga tersedia sebagai skrip `scripts/pulihkan_aws.sh`.
 2. Jalankan `python scripts/kemas_lambda.py` untuk menghasilkan `dist/lambda-track-c.zip`. Upload ZIP tersebut ke Lambda Python 3.12 dengan handler `loan_api.handler`.
 3. Gunakan [contoh event](event/get-peminjaman.json) pada fitur Lambda Test.
-4. Gunakan `scripts/uji_http.py --url URL --region us-east-1` untuk menguji route dengan kode akses aplikasi. URL dapat berupa Invoke URL API Gateway atau Function URL. Skrip membaca `WEB_ACCESS_TOKEN` dari environment atau memintanya secara interaktif.
+4. Gunakan `scripts/uji_http.py --url URL --region us-east-1` untuk menguji route dengan kode akses aplikasi. URL yang dipakai adalah Function URL. Skrip membaca `WEB_ACCESS_TOKEN` dari environment atau memintanya secara interaktif.
 5. Gunakan [rancangan sistem](docs/RANCANGAN.md) untuk memahami model data, transaksi DynamoDB, dan pengembangan pengingat.
 
 Untuk pengujian lokal tanpa AWS, pasang dependency dari `requirements-dev.txt` lalu jalankan `python -m unittest discover -s tests -v`. Tanpa `DDB_ENDPOINT_URL`, tes memakai Moto. Jika memiliki DynamoDB Local, set env tersebut ke URL lokal untuk menjalankan tes integrasi dan skenario request bersamaan pada database lokal.
 
-Fungsi `reminder_preview.handler` menghitung kandidat dalam mode PREVIEW, mengirim satu ringkasan ke topic SNS dalam mode SNS, atau mengirim email per peminjam lewat SES dalam mode SEND. Mode SNS dan SEND menandai setiap transaksi agar pengingat tidak terkirim dua kali. Aktifkan Scheduler dan SES setelah memeriksa izin akun lab. Status pengingat ditampilkan di website. Jika email belum tersedia, dashboard menandai transaksi yang akan jatuh tempo tanpa Scheduler atau SES. Panduan AWS memuat pilihan Function URL dan scheduled rule bila layanan utama dibatasi.
+Fungsi `reminder_preview.handler` menghitung kandidat dalam mode PREVIEW, mengirim satu ringkasan ke topic SNS dalam mode SNS, atau mengirim email per peminjam lewat SES dalam mode SEND. Mode SNS dan SEND menandai setiap transaksi agar pengingat tidak terkirim dua kali. Status pengingat ditampilkan di website, dan dashboard menandai transaksi yang akan jatuh tempo walaupun email tidak dikirim. Panduan deployment menjelaskan penyesuaian yang dipakai ketika API Gateway, Scheduler, dan SES ditolak.
