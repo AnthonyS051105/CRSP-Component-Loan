@@ -4,6 +4,8 @@ Proyek individu Komputasi Awan Week 12. Track C memakai Amazon API Gateway HTTP 
 
 ![Arsitektur peminjaman dan rencana pengingat](docs/Arsitektur_Track_C.png)
 
+Panah 1 sampai 4 mengikuti request, operasi database, dan respons. Panah 5 sampai 8 menunjukkan rencana pemicu terjadwal, akses tabel yang sama, dan pengiriman email. Ikon berasal dari [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
+
 ## Empat endpoint
 
 | Operasi | Endpoint | Fungsi |
