@@ -179,6 +179,54 @@ class TrackCTest(unittest.TestCase):
         data = self.check("GET", "/peminjaman?kodeKomponen=CRSP-LCD-01", 200)[0]
         self.assertEqual(data["statusPengingat"], "Dalam proses")
 
+    def sns_env(self):
+        return patch.dict(os.environ, {
+            "REMINDER_MODE": "SNS",
+            "SNS_TOPIC_ARN": "arn:aws:sns:us-east-1:123456789012:crsp-pengingat-track-c",
+        })
+
+    def test_sns_digest_sent_once_and_marks_sent(self):
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-ESP32-01"))
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-UNO-01", hours=3))
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-DHT22-01", hours=35))
+        with self.sns_env(), patch("reminder_preview.boto3.client") as mock_client:
+            self.assertEqual(preview({}, None)["terkirim"], 2)
+            self.assertEqual(preview({}, None)["terkirim"], 0)
+            publish = mock_client.return_value.publish
+            publish.assert_called_once()
+            message = publish.call_args.kwargs["Message"]
+        self.assertIn("2 peminjaman", message)
+        self.assertLess(message.index("CRSP-UNO-01"), message.index("CRSP-ESP32-01"))
+        self.assertNotIn("CRSP-DHT22-01", message)
+        for kode in ("CRSP-ESP32-01", "CRSP-UNO-01"):
+            data = self.check("GET", f"/peminjaman?kodeKomponen={kode}", 200)[0]
+            self.assertEqual(data["statusPengingat"], "Terkirim")
+
+    def test_sns_uncertain_publish_keeps_claim(self):
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-LCD-01"))
+        with self.sns_env(), patch("reminder_preview.boto3.client") as mock_client:
+            mock_client.return_value.publish.side_effect = TimeoutError()
+            self.assertEqual(preview({}, None)["perluDiperiksa"], 1)
+            self.assertEqual(preview({}, None)["terkirim"], 0)
+            mock_client.return_value.publish.assert_called_once()
+        data = self.check("GET", "/peminjaman?kodeKomponen=CRSP-LCD-01", 200)[0]
+        self.assertEqual(data["statusPengingat"], "Dalam proses")
+
+    def test_sns_rejected_publish_releases_claim(self):
+        from botocore.exceptions import ClientError
+
+        self.check("POST", "/peminjaman", 201, self.payload("CRSP-BRD-01"))
+        denied = ClientError(
+            {"Error": {"Code": "AuthorizationError"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "Publish"
+        )
+        with self.sns_env(), patch("reminder_preview.boto3.client") as mock_client:
+            mock_client.return_value.publish.side_effect = denied
+            self.assertEqual(preview({}, None)["perluDiperiksa"], 1)
+            self.assertEqual(preview({}, None)["perluDiperiksa"], 1)
+            self.assertEqual(mock_client.return_value.publish.call_count, 2)
+        data = self.check("GET", "/peminjaman?kodeKomponen=CRSP-BRD-01", 200)[0]
+        self.assertEqual(data["statusPengingat"], "Segera jatuh tempo")
+
     @unittest.skipUnless(os.environ.get("DDB_ENDPOINT_URL"), "Konkuren diuji di DynamoDB Local")
     def test_parallel_create_allows_one_active_loan(self):
         with ThreadPoolExecutor(max_workers=6) as pool:
