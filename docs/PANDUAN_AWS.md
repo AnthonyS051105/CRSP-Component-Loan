@@ -137,7 +137,7 @@ Untuk pengujian manual di Postman, pilih **AWS Signature** dan isi access key, s
 - **HTTP 403 dari API Gateway.** Periksa role pemanggil, izin `execute-api:Invoke`, masa berlaku session token, Region untuk SigV4, dan Invoke URL. Cek apakah segmen stage sesuai.
 - **HTTP 500 atau 502.** Periksa izin API Gateway untuk memanggil Lambda, handler, payload 2.0, environment variable tabel, dan CloudWatch Logs. Jalankan kembali test event Lambda untuk memeriksa jalur fungsi ke database.
 - **HTTP 409 setelah dua POST dengan kode sama.** Jika transaksi sebelumnya masih terbuka, ini hasil yang diharapkan. Catat pengembalian dan ulangi POST untuk membuktikan unit tersedia lagi.
-- **Plan IAM dibatasi.** Simpan pesan error yang diperlukan, lalu gunakan role atau konfigurasi yang diizinkan kelas. Hindari mengubah izin resource yang bukan milik proyek.
+- **Izin IAM dibatasi.** Simpan pesan error yang diperlukan, lalu gunakan role atau konfigurasi yang diizinkan kelas. Hindari mengubah izin resource yang bukan milik proyek.
 
 ## 7. Opsional untuk demo logika pengingat
 
