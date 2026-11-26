@@ -12,20 +12,29 @@ Diagram menunjukkan rancangan awal dengan API Gateway. Panah 1 sampai 4 mengikut
 
 Diuji pada 26 November 2026 di AWS Academy Cloud Foundations Sandbox, Region `us-east-1`.
 
-Alur aktual: **Browser → Lambda Function URL → Lambda `lab-loan-api-track-c` → DynamoDB `lab-loan-track-c`**.
+Alur request: **Browser → Lambda Function URL → Lambda `lab-loan-api-track-c` → DynamoDB `lab-loan-track-c`**.
+
+Alur pengingat: **EventBridge rule → Lambda `lab-loan-reminder-track-c` → DynamoDB → SNS `crsp-pengingat-track-c` → email pengurus**.
 
 | Layanan | Resource | Status |
 | --- | --- | --- |
-| AWS Lambda | `lab-loan-api-track-c`, Python 3.12, handler `loan_api.handler`, role `LabRole` | Berjalan |
+| AWS Lambda | `lab-loan-api-track-c`, Python 3.12, handler `loan_api.handler`, role `LabRole`, reserved concurrency 10 | Berjalan |
 | Lambda Function URL | Auth type `NONE`, payload 2.0, menggantikan API Gateway | Berjalan |
 | Amazon DynamoDB | `lab-loan-track-c`, partition key `pk` (String), On-demand | Berjalan |
 | AWS CloudFormation | Stack `crsp-track-c-ddb` dari [template tabel](infra/dynamodb-cloudformation.yaml) | Dipakai sekali untuk membuat tabel |
-| AWS Lambda (Pengingat) | `lab-loan-reminder-track-c`, handler `reminder_preview.handler`, `REMINDER_MODE=PREVIEW` | Berjalan, membaca kandidat jatuh tempo dari tabel |
-| Amazon EventBridge | Rule `crsp-reminder-track-c`, `rate(5 minutes)`, target Lambda Pengingat | Terhubung, status `DISABLED` sampai jadwal disetujui |
-| Amazon CloudWatch Logs | Log group bawaan kedua fungsi Lambda | Dipakai untuk diagnosis |
-| Amazon API Gateway | HTTP API | Ditolak: `apigateway:POST` tidak diizinkan, termasuk untuk `LabRole` |
-| EventBridge Scheduler | Pengganti rule terjadwal | Ditolak: `scheduler:CreateSchedule`. Rule EventBridge dipakai sebagai pengganti |
-| Amazon SES | Email pengingat | Ditolak: `ses:SendEmail` dan `ses:CreateEmailIdentity`. Pengingat tampil di dashboard |
+| AWS Lambda (Pengingat) | `lab-loan-reminder-track-c`, handler `reminder_preview.handler`, `REMINDER_MODE=SNS` | Berjalan, mengirim satu ringkasan per transaksi yang mendekati tenggat |
+| Amazon EventBridge | Rule `crsp-reminder-track-c`, `rate(5 minutes)`, target Lambda Pengingat | Diuji aktif: rule memicu Lambda, SNS terkirim 1, gagal 0. Kembali `DISABLED` setelah uji |
+| Amazon SNS | Topic `crsp-pengingat-track-c`, langganan email pengurus | Berjalan, ringkasan diterima di email pengurus |
+| Amazon CloudWatch | Log kedua fungsi dan metrik EventBridge, Lambda, SNS | Dipakai untuk diagnosis dan bukti |
+| Amazon API Gateway | HTTP API dan REST API | Ditolak: `apigateway:POST`. Diganti Function URL |
+| EventBridge Scheduler | Jadwal pengingat | Ditolak: `scheduler:CreateSchedule`. Diganti EventBridge rule |
+| Amazon SES | Email per peminjam | Ditolak: `ses:SendEmail` dan `ses:CreateEmailIdentity`. Diganti SNS ke email pengurus |
+
+Batas layanan pengganti yang perlu diketahui:
+
+- **Function URL** tidak punya stage, custom domain, atau authorizer bawaan. Routing dan kode akses sudah ditangani Lambda. Throttling diganti reserved concurrency 10, sehingga request di atas batas dijawab HTTP 429.
+- **SNS** hanya mengirim ke alamat yang sudah mengonfirmasi langganan, tidak ke alamat peminjam sembarang. Pengingat dikirim sebagai satu ringkasan ke pengurus, lalu pengurus menghubungi peminjam. Pengirim tampil sebagai AWS Notifications.
+- **EventBridge rule** adalah fitur terjadwal versi lama dari EventBridge, tetapi tetap didukung dan memanggil Lambda lewat resource-based policy tanpa role tambahan.
 
 Catatan penting dari deployment:
 
@@ -55,7 +64,7 @@ scripts/pulihkan_aws.sh status       # cek resource dan URL
 scripts/pulihkan_aws.sh simpan       # cadangkan isi tabel sebelum sesi habis
 ~~~
 
-Kode akses, URL terakhir, dan cadangan tabel disimpan di `~/.config/crsp/` dengan izin 600, di luar repository. Cadangan hanya dipulihkan ke tabel yang masih kosong agar data yang lebih baru tidak tertimpa.
+Kode akses, URL terakhir, email pengurus, dan cadangan tabel disimpan di `~/.config/crsp/` dengan izin 600, di luar repository. Isi `~/.config/crsp/email_pengurus` dengan email penerima pengingat. Setiap sesi baru membuat topic SNS baru, sehingga email konfirmasi langganan perlu diklik lagi. Cadangan hanya dipulihkan ke tabel yang masih kosong agar data yang lebih baru tidak tertimpa.
 
 ## Website petugas
 
@@ -86,4 +95,4 @@ Kirim `kodeKomponen`, `namaPeminjam`, `emailPeminjam`, dan `batasKembali` pada P
 
 Untuk pengujian lokal tanpa AWS, pasang dependency dari `requirements-dev.txt` lalu jalankan `python -m unittest discover -s tests -v`. Tanpa `DDB_ENDPOINT_URL`, tes memakai Moto. Jika memiliki DynamoDB Local, set env tersebut ke URL lokal untuk menjalankan tes integrasi dan skenario request bersamaan pada database lokal.
 
-Fungsi `reminder_preview.handler` menghitung kandidat dalam mode PREVIEW, atau mengirim email dan menyimpan status dalam mode SEND. Aktifkan Scheduler dan SES setelah memeriksa izin akun lab. Status pengingat ditampilkan di website. Jika email belum tersedia, dashboard menandai transaksi yang akan jatuh tempo tanpa Scheduler atau SES. Panduan AWS memuat pilihan Function URL dan scheduled rule bila layanan utama dibatasi.
+Fungsi `reminder_preview.handler` menghitung kandidat dalam mode PREVIEW, mengirim satu ringkasan ke topic SNS dalam mode SNS, atau mengirim email per peminjam lewat SES dalam mode SEND. Mode SNS dan SEND menandai setiap transaksi agar pengingat tidak terkirim dua kali. Aktifkan Scheduler dan SES setelah memeriksa izin akun lab. Status pengingat ditampilkan di website. Jika email belum tersedia, dashboard menandai transaksi yang akan jatuh tempo tanpa Scheduler atau SES. Panduan AWS memuat pilihan Function URL dan scheduled rule bila layanan utama dibatasi.
