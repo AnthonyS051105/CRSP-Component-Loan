@@ -34,7 +34,7 @@
     </g>
 </svg>
 <text x="89.5" y="218" font-size="16" text-anchor="middle" fill="#202e3e" font-weight="700">Pengguna CRSP</text>
-<text x="89.5" y="241" font-size="16" text-anchor="middle" fill="#45566b" font-weight="400">Katalog dan pengurus</text>
+<text x="89.5" y="241" font-size="16" text-anchor="middle" fill="#45566b" font-weight="400">Browser</text>
 <rect x="275" y="122" width="207" height="133" rx="7" fill="#ffffff" stroke="#b5c4d4" stroke-width="1.45"/>
 <svg x="349.5" y="133" width="58" height="58" viewBox="0 0 80 80">
 <g id="n275-122-Icon-Architecture-64-Arch_Amazon-API-Gateway_64">
@@ -164,7 +164,7 @@
 <circle cx="1283" cy="455" r="14.5" fill="#62477f" stroke="#ffffff" stroke-width="2"/>
 <text x="1283" y="461" font-size="16" text-anchor="middle" fill="#ffffff" font-weight="700">8</text>
 <path d="M274 592 H321" fill="none" stroke="#202e3e" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="334" y="598" font-size="18" text-anchor="start" fill="#202e3e" font-weight="400">Katalog CRSP, peminjaman, dan pengingat dashboard</text>
+<text x="334" y="598" font-size="18" text-anchor="start" fill="#202e3e" font-weight="400">Katalog, peminjaman, dan dashboard</text>
 <path d="M818 592 H864" fill="none" stroke="#62477f" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#arrow-plan)" stroke-dasharray="8 6"/>
 <text x="878" y="598" font-size="18" text-anchor="start" fill="#62477f" font-weight="400">Email jika izin lab tersedia</text>
 </g></svg>
