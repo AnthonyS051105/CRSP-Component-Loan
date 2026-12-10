@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Pulihkan deployment CRSP Track C setelah Start Lab baru di AWS Academy Learner Lab.
+# Pulihkan deployment CRSP Track C setelah Start Lab baru di AWS Academy Cloud Foundations Sandbox.
 #
-# Kredensial lab berganti setiap sesi dan resource bisa hilang saat lab di-reset. Skrip ini membuat ulang
+# Sandbox menghapus semua resource setiap sesi berakhir. Skrip ini membuat ulang
 # resource yang hilang dan memperbarui yang masih ada. Aman dijalankan berulang.
 #
 # Pemakaian (dari root repository):
@@ -68,7 +68,7 @@ tambah_izin() {
 }
 
 cmd_kredensial() {
-  echo "Tempel blok dari Learner Lab > AWS Details > AWS CLI, lalu tekan Ctrl-D:"
+  echo "Tempel blok dari Sandbox > AWS Details > AWS CLI, lalu tekan Ctrl-D:"
   local raw; raw="$(cat)"
   mkdir -p "$HOME/.aws"
   python3 -I -c '
@@ -113,7 +113,7 @@ pastikan_tabel() {
     ok "tabel sudah ada"
     return
   fi
-  # Role login lab tidak boleh CreateTable, jadi pakai CloudFormation + LabRole.
+  # Role login Sandbox tidak boleh CreateTable, jadi pakai CloudFormation + LabRole.
   if cek_ada aws_ cloudformation describe-stacks --stack-name "$STACK"; then
     aws_ cloudformation delete-stack --stack-name "$STACK"
     aws_ cloudformation wait stack-delete-complete --stack-name "$STACK"

@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  CRSP Track C - tabel transaksi peminjaman. Dipakai bila role login lab
+  CRSP Track C - tabel transaksi peminjaman. Dipakai bila role login Sandbox
   tidak boleh menjalankan dynamodb:CreateTable. Deploy dengan service role
   LabRole, misalnya:
   aws cloudformation create-stack --stack-name crsp-track-c-ddb
