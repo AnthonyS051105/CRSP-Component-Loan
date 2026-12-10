@@ -57,7 +57,40 @@ def exercise(request, keep=False, code="CRSP-ESP32-01"):
         request("DELETE", first, 204)
         request("DELETE", first, 404)
         require({item["id"] for item in request("GET", list_path, 200)} == baseline_ids, "Data demo masih ditemukan.")
+    exercise_requests(request, demo["kodeKomponen"], require)
     print("Semua pemeriksaan HTTP lulus.")
+
+
+def exercise_requests(request, code, require):
+    """Alur mahasiswa: ajukan tanpa kode akses, pengurus menyetujui, lalu bersihkan."""
+    form = {
+        "kodeKomponen": code, "namaPemohon": "Mahasiswa Demo", "nim": "00/000000/TK/00000",
+        "emailPemohon": "mahasiswa@example.com", "keperluan": "Uji otomatis alur pengajuan CRSP",
+        "durasiHari": 3,
+    }
+    for method, path in (("GET", "/peminjaman"), ("GET", "/pengajuan"), ("POST", "/peminjaman")):
+        request(method, path, 401, {} if method == "POST" else None, auth=False)
+    request("POST", "/pengajuan", 422, {**form, "nim": "1"}, auth=False)
+    created = request("POST", "/pengajuan", 201, form, auth=False)
+    path = f"/pengajuan/{created['id']}"
+    require(created["status"] == "Menunggu", "Pengajuan baru seharusnya Menunggu.")
+    request("POST", "/pengajuan", 409, form, auth=False)
+    seen = request("GET", path, 200, auth=False)
+    require("nim" not in seen and "emailPemohon" not in seen, "Status publik membocorkan NIM atau email.")
+    request("PATCH", path, 401, {"setujui": True}, auth=False)
+    request("DELETE", path, 409)
+    approved = request("PATCH", path, 200, {"setujui": True, "catatan": "Ambil di sekretariat"})
+    require(approved["statusPeminjaman"] == "Aktif", "Persetujuan belum membuat peminjaman aktif.")
+    catalog = {item["kodeKomponen"]: item for item in request("GET", "/katalog", 200, auth=False)["komponen"]}
+    require(not catalog[code]["tersedia"], "Katalog belum menandai unit dipinjam.")
+    request("POST", "/pengajuan", 409, {**form, "nim": "00/000000/TK/00001"}, auth=False)
+    loan = f"/peminjaman/{approved['idPeminjaman']}"
+    request("PATCH", loan, 200, {"kembalikan": True})
+    after = request("GET", path, 200, auth=False)
+    require(after["statusPeminjaman"] == "Dikembalikan", "Status mahasiswa belum menampilkan pengembalian.")
+    request("DELETE", loan, 204)
+    request("DELETE", path, 204)
+    request("GET", path, 404, auth=False)
 
 
 def build_requester(base_url, region):
@@ -73,9 +106,9 @@ def build_requester(base_url, region):
         raise ValueError("Kode akses petugas harus diisi.")
     base = base_url.rstrip("/")
 
-    def request(method, path, expected_status, payload=None):
+    def request(method, path, expected_status, payload=None, auth=True):
         data = json.dumps(payload).encode() if payload is not None else None
-        headers = {"Authorization": "Bearer " + token}
+        headers = {"Authorization": "Bearer " + token} if auth else {}
         if data is not None:
             headers["Content-Type"] = "application/json"
         try:
@@ -84,7 +117,7 @@ def build_requester(base_url, region):
             result = error
         with result:
             status, raw = result.status, result.read().decode()
-        print(f"{method} {path} menghasilkan HTTP {status}")
+        print(f"{method} {path}{'' if auth else ' (tanpa kode akses)'} menghasilkan HTTP {status}")
         if raw:
             print(raw)
         if status != expected_status:

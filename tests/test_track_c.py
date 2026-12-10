@@ -48,17 +48,18 @@ class TrackCTest(unittest.TestCase):
         if endpoint:
             self.addCleanup(self.client.delete_table, TableName=os.environ["TABLE_NAME"])
 
-    def request(self, method, path, data=None, encode_body=False):
+    def request(self, method, path, data=None, encode_body=False, auth=True):
         parsed = urlsplit(path)
         event = {
             "version": "2.0", "routeKey": f"{method} {parsed.path}",
-            "headers": {"authorization": "Bearer " + os.environ["WEB_ACCESS_TOKEN"]},
+            "headers": {"authorization": "Bearer " + os.environ["WEB_ACCESS_TOKEN"]} if auth else {},
         }
         if parsed.query:
             event["queryStringParameters"] = dict(parse_qsl(parsed.query))
-        if parsed.path.startswith("/peminjaman/"):
-            event["routeKey"] = f"{method} /peminjaman/{{id}}"
-            event["pathParameters"] = {"id": parsed.path.rsplit("/", 1)[1]}
+        for prefix in ("/peminjaman/", "/pengajuan/"):
+            if parsed.path.startswith(prefix):
+                event["routeKey"] = f"{method} {prefix}{{id}}"
+                event["pathParameters"] = {"id": parsed.path.rsplit("/", 1)[1]}
         if data is not None:
             body = json.dumps(data).encode()
             event["body"] = base64.b64encode(body).decode() if encode_body else body.decode()
@@ -66,8 +67,8 @@ class TrackCTest(unittest.TestCase):
         result = handler(event, None)
         return result["statusCode"], json.loads(result["body"]) if result["body"] else None
 
-    def check(self, method, path, expected, data=None):
-        status, result = self.request(method, path, data)
+    def check(self, method, path, expected, data=None, auth=True):
+        status, result = self.request(method, path, data, auth=auth)
         self.assertEqual(status, expected, msg=result)
         return result
 
@@ -103,7 +104,8 @@ class TrackCTest(unittest.TestCase):
     def test_website_and_authentication(self):
         page = handler({"routeKey": "GET /"}, None)
         self.assertEqual(page["statusCode"], 200)
-        self.assertIn("Peminjaman Komponen CRSP", page["body"])
+        self.assertIn("Pinjam komponen", page["body"])
+        self.assertIn("Ajukan peminjaman", page["body"])
         self.assertIn("sha256-", page["headers"]["content-security-policy"])
         for token in ("", "Bearer salah"):
             denied = handler({"routeKey": "GET /peminjaman", "headers": {"authorization": token}}, None)
@@ -235,3 +237,97 @@ class TrackCTest(unittest.TestCase):
             ))
         self.assertEqual(sorted(status for status, _ in attempts), [201] + [409] * 5)
         self.assertEqual(len(self.check("GET", "/peminjaman?status=Aktif", 200)), 1)
+
+
+class PengajuanTest(TrackCTest):
+    def call(self, method, path, data=None, auth=False):
+        parsed = urlsplit(path)
+        route = parsed.path
+        params = {}
+        if route.count("/") == 2:
+            route, params = route.rsplit("/", 1)[0] + "/{id}", {"id": route.rsplit("/", 1)[1]}
+        event = {"version": "2.0", "routeKey": f"{method} {route}", "headers": {}, "pathParameters": params}
+        if auth:
+            event["headers"]["authorization"] = "Bearer " + os.environ["WEB_ACCESS_TOKEN"]
+        if parsed.query:
+            event["queryStringParameters"] = dict(parse_qsl(parsed.query))
+        if data is not None:
+            event["body"] = json.dumps(data)
+        result = handler(event, None)
+        return result["statusCode"], json.loads(result["body"]) if result["body"] else None
+
+    def form(self, kode="CRSP-UNO-01", nim="22/123456/TK/12345"):
+        return {"kodeKomponen": kode, "namaPemohon": "Sari Wulandari", "nim": nim,
+                "emailPemohon": "sari@example.com", "keperluan": "Proyek akhir kendali penyiraman",
+                "durasiHari": 7}
+
+    def test_student_submits_without_access_code_and_staff_approves(self):
+        status, created = self.call("POST", "/pengajuan", self.form())
+        self.assertEqual(status, 201, created)
+        self.assertEqual(created["status"], "Menunggu")
+        self.assertNotIn("emailPemohon", created)
+        self.assertNotIn("nim", created)
+        self.assertEqual(self.call("POST", "/pengajuan", self.form())[0], 409)
+        self.assertEqual(self.call("GET", "/pengajuan")[0], 401)
+        self.assertEqual(self.call("PATCH", "/pengajuan/" + created["id"], {"setujui": True})[0], 401)
+
+        status, queue = self.call("GET", "/pengajuan?status=Menunggu", auth=True)
+        self.assertEqual((status, [row["id"] for row in queue]), (200, [created["id"]]))
+        self.assertEqual(queue[0]["emailPemohon"], "sari@example.com")
+
+        status, approved = self.call("PATCH", "/pengajuan/" + created["id"], {"setujui": True}, auth=True)
+        self.assertEqual(status, 200, approved)
+        self.assertEqual(approved["statusPeminjaman"], "Aktif")
+        status, seen = self.call("GET", "/pengajuan/" + created["id"])
+        self.assertEqual((status, seen["status"], seen["statusPeminjaman"]), (200, "Disetujui", "Aktif"))
+        self.assertNotIn("emailPemohon", seen)
+        catalog = {item["kodeKomponen"]: item for item in self.check("GET", "/katalog", 200)["komponen"]}
+        self.assertFalse(catalog["CRSP-UNO-01"]["tersedia"])
+        loans = self.check("GET", "/peminjaman?kodeKomponen=CRSP-UNO-01", 200)
+        self.assertEqual(loans[0]["nim"], "22/123456/TK/12345")
+        self.assertEqual(self.call("PATCH", "/pengajuan/" + created["id"], {"tolak": True, "catatan": "x"}, auth=True)[0], 409)
+        self.assertEqual(self.call("POST", "/pengajuan", self.form(nim="22/999999/TK/00001"))[0], 409)
+
+    def test_reject_frees_the_student_to_request_again_and_delete_rules(self):
+        _, created = self.call("POST", "/pengajuan", self.form())
+        path = "/pengajuan/" + created["id"]
+        self.assertEqual(self.call("DELETE", path, auth=True)[0], 409)
+        self.assertEqual(self.call("PATCH", path, {"tolak": True}, auth=True)[0], 422)
+        status, rejected = self.call("PATCH", path, {"tolak": True, "catatan": "Unit sedang dikalibrasi"}, auth=True)
+        self.assertEqual((status, rejected["status"]), (200, "Ditolak"))
+        self.assertEqual(self.call("GET", path)[1]["catatanPengurus"], "Unit sedang dikalibrasi")
+        self.assertEqual(self.call("POST", "/pengajuan", self.form())[0], 201)
+        self.assertEqual(self.call("DELETE", path, auth=True)[0], 204)
+        self.assertEqual(self.call("GET", path)[0], 404)
+
+    def test_approval_fails_when_unit_was_taken_and_input_is_validated(self):
+        _, first = self.call("POST", "/pengajuan", self.form())
+        _, second = self.call("POST", "/pengajuan", self.form(nim="22/222222/TK/22222"))
+        self.assertEqual(self.call("PATCH", "/pengajuan/" + first["id"], {"setujui": True}, auth=True)[0], 200)
+        status, body = self.call("PATCH", "/pengajuan/" + second["id"], {"setujui": True}, auth=True)
+        self.assertEqual(status, 409, body)
+        self.assertEqual(self.call("GET", "/pengajuan/" + second["id"])[1]["status"], "Menunggu")
+        for patch_ in ({"kodeKomponen": "NOPE-01"}, {"nim": "1"}, {"durasiHari": 30},
+                       {"durasiHari": True}, {"keperluan": "pendek"}, {"emailPemohon": "bukan-email"}):
+            self.assertEqual(self.call("POST", "/pengajuan", {**self.form("CRSP-LCD-01"), **patch_})[0], 422, patch_)
+        self.assertEqual(self.call("POST", "/pengajuan", {**self.form("CRSP-LCD-01"), "ekstra": 1})[0], 422)
+        self.assertEqual(self.call("GET", "/pengajuan/bukan-uuid")[0], 422)
+
+
+class HalamanTest(unittest.TestCase):
+    def test_page_embeds_fonts_and_csp_matches_inline_blocks(self):
+        import base64
+        import hashlib
+        import re
+        from web_page import build_page, page_response
+
+        html, csp = build_page()
+        self.assertNotIn("/*__FONTS__*/", html)
+        self.assertEqual(html.count("data:font/woff2;base64,"), 4)
+        self.assertIn("font-src data:", csp)
+        for tag, directive in (("style", "style-src"), ("script", "script-src")):
+            code = re.search(rf"<{tag}>(.*?)</{tag}>", html, re.DOTALL)[1]
+            digest = base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()
+            self.assertIn(f"{directive} 'sha256-{digest}'", csp)
+        self.assertNotIn("style=", re.sub(r"<style>.*?</style>", "", html, flags=re.DOTALL).split("<script>")[0])
+        self.assertEqual(page_response()["statusCode"], 200)

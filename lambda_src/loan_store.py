@@ -149,6 +149,87 @@ class LoanStore:
                 raise Conflict("Peminjaman sudah berubah. Silakan baca ulang data.") from error
             raise
 
+    def create_request(self, request):
+        anchor = {
+            "pk": f"MENUNGGU#{request['kodeKomponen']}#{request['nim'].upper()}",
+            "idPengajuan": request["id"],
+        }
+        actions = [
+            {"Put": {"TableName": self.table, "Item": encode(item),
+                     "ConditionExpression": "attribute_not_exists(pk)"}}
+            for item in (request, anchor)
+        ]
+        self._transaction(actions, "Anda masih punya pengajuan yang menunggu untuk unit ini.")
+
+    def get_request(self, request_id):
+        response = self.client.get_item(
+            TableName=self.table, Key=encode({"pk": f"AJUKAN#{request_id}"}), ConsistentRead=True,
+        )
+        if "Item" not in response:
+            raise NotFound("ID pengajuan tidak ditemukan.")
+        return decode(response["Item"])
+
+    def list_requests(self):
+        params = {
+            "TableName": self.table, "ConsistentRead": True,
+            "FilterExpression": "begins_with(pk, :prefix)",
+            "ExpressionAttributeValues": encode({":prefix": "AJUKAN#"}),
+        }
+        while True:
+            page = self.client.scan(**params)
+            for item in page["Items"]:
+                yield decode(item)
+            if "LastEvaluatedKey" not in page:
+                return
+            params["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+    def _close_request(self, request, changes):
+        values = {":current": request["versi"], ":next": request["versi"] + 1, ":wait": "Menunggu"}
+        names = {"#version": "versi", "#status": "status"}
+        assignments = ["#version = :next"]
+        for index, (field, value) in enumerate(changes.items()):
+            name, key = f"#f{index}", f":v{index}"
+            names[name], values[key] = field, value
+            assignments.append(f"{name} = {key}")
+        return [
+            {"Update": {
+                "TableName": self.table, "Key": encode({"pk": request["pk"]}),
+                "UpdateExpression": "SET " + ", ".join(assignments),
+                "ConditionExpression": "#version = :current AND #status = :wait",
+                "ExpressionAttributeNames": names, "ExpressionAttributeValues": encode(values),
+            }},
+            {"Delete": {
+                "TableName": self.table,
+                "Key": encode({"pk": f"MENUNGGU#{request['kodeKomponen']}#{request['nim'].upper()}"}),
+            }},
+        ]
+
+    def approve_request(self, request, loan, changes):
+        anchor = {"pk": f"AKTIF#{loan['kodeKomponen']}", "idPeminjaman": loan["id"]}
+        actions = self._close_request(request, changes)
+        actions += [
+            {"Put": {"TableName": self.table, "Item": encode(item),
+                     "ConditionExpression": "attribute_not_exists(pk)"}}
+            for item in (loan, anchor)
+        ]
+        self._transaction(actions, "Unit sedang dipinjam atau pengajuan sudah diproses.")
+
+    def reject_request(self, request, changes):
+        self._transaction(self._close_request(request, changes), "Pengajuan sudah diproses. Muat ulang data.")
+
+    def delete_request(self, request):
+        try:
+            self.client.delete_item(
+                TableName=self.table, Key=encode({"pk": request["pk"]}),
+                ConditionExpression="#status <> :wait AND #version = :current",
+                ExpressionAttributeNames={"#status": "status", "#version": "versi"},
+                ExpressionAttributeValues=encode({":wait": "Menunggu", ":current": request["versi"]}),
+            )
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                raise Conflict("Pengajuan masih menunggu atau sudah berubah.") from error
+            raise
+
     def _transaction(self, actions, message):
         try:
             self.client.transact_write_items(TransactItems=actions)

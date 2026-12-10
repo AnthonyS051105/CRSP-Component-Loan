@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Pulihkan deployment CRSP Track C setelah Start Lab baru di AWS Academy Sandbox.
+# Pulihkan deployment CRSP Track C setelah Start Lab baru di AWS Academy Learner Lab.
 #
-# Sandbox menghapus semua resource setiap sesi berakhir. Skrip ini membuat ulang
+# Kredensial lab berganti setiap sesi dan resource bisa hilang saat lab di-reset. Skrip ini membuat ulang
 # resource yang hilang dan memperbarui yang masih ada. Aman dijalankan berulang.
 #
 # Pemakaian (dari root repository):
@@ -9,6 +9,7 @@
 #   scripts/pulihkan_aws.sh              deploy atau pulihkan semua resource, lalu uji HTTP
 #   scripts/pulihkan_aws.sh simpan       cadangkan isi tabel sebelum sesi berakhir
 #   scripts/pulihkan_aws.sh status       tampilkan status resource dan uji URL
+#   scripts/pulihkan_aws.sh bersihkan    hapus semua resource berbayar (minta konfirmasi)
 #
 # Data lokal di luar repository (izin 600):
 #   ~/.config/crsp/web_access_token   kode akses pengurus, dibuat otomatis bila belum ada
@@ -26,6 +27,8 @@ RULE="crsp-reminder-track-c"
 TOPIC_NAME="crsp-pengingat-track-c"
 # Pengganti throttling API Gateway: request di atas batas ini dijawab HTTP 429.
 API_RESERVED_CONCURRENCY=10
+# 256 MB memberi jatah CPU dua kali lipat dari 128 MB sehingga cold start lebih singkat.
+LAMBDA_MEMORY=256
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONF="$HOME/.config/crsp"
 TOKEN_FILE="$CONF/web_access_token"
@@ -110,7 +113,7 @@ pastikan_tabel() {
     ok "tabel sudah ada"
     return
   fi
-  # Role login Sandbox tidak boleh CreateTable, jadi pakai CloudFormation + LabRole.
+  # Role login lab tidak boleh CreateTable, jadi pakai CloudFormation + LabRole.
   if cek_ada aws_ cloudformation describe-stacks --stack-name "$STACK"; then
     aws_ cloudformation delete-stack --stack-name "$STACK"
     aws_ cloudformation wait stack-delete-complete --stack-name "$STACK"
@@ -134,13 +137,13 @@ pastikan_fungsi() {
     aws_ lambda update-function-code --function-name "$fn" --zip-file "fileb://$ZIP" >/dev/null
     aws_ lambda wait function-updated-v2 --function-name "$fn"
     aws_ lambda update-function-configuration --function-name "$fn" \
-      --handler "$handler" --timeout "$timeout" --role "$ROLE_ARN" \
+      --handler "$handler" --timeout "$timeout" --role "$ROLE_ARN" --memory-size "$LAMBDA_MEMORY" \
       --environment "file://$TMP/env.json" >/dev/null
     aws_ lambda wait function-updated-v2 --function-name "$fn"
     ok "kode dan konfigurasi diperbarui"
   else
     aws_ lambda create-function --function-name "$fn" --runtime python3.12 \
-      --handler "$handler" --timeout "$timeout" --role "$ROLE_ARN" \
+      --handler "$handler" --timeout "$timeout" --role "$ROLE_ARN" --memory-size "$LAMBDA_MEMORY" \
       --zip-file "fileb://$ZIP" --environment "file://$TMP/env.json" >/dev/null
     aws_ lambda wait function-active-v2 --function-name "$fn"
     ok "fungsi dibuat"
@@ -317,11 +320,49 @@ cmd_status() {
   fi
 }
 
+cmd_bersihkan() {
+  periksa_sesi
+  echo "Perintah ini MENGHAPUS rule, Lambda, Function URL, topic SNS, dan tabel DynamoDB."
+  echo "Jalankan 'scripts/pulihkan_aws.sh simpan' lebih dulu bila data perlu dipertahankan."
+  if [[ "${2:-}" != "--ya" ]]; then
+    read -r -p "Ketik HAPUS untuk melanjutkan: " jawab
+    [[ "$jawab" == "HAPUS" ]] || fail "dibatalkan"
+  fi
+  info "Hapus resource"
+  if cek_ada aws_ events describe-rule --name "$RULE"; then
+    local ids
+    ids="$(aws_ events list-targets-by-rule --rule "$RULE" --query 'Targets[].Id' --output text)"
+    [[ -n "$ids" ]] && aws_ events remove-targets --rule "$RULE" --ids $ids >/dev/null
+    aws_ events delete-rule --name "$RULE" && ok "rule $RULE dihapus"
+  fi
+  if cek_ada aws_ lambda get-function-url-config --function-name "$API_FN"; then
+    aws_ lambda delete-function-url-config --function-name "$API_FN" && ok "Function URL dihapus"
+  fi
+  for fn in "$API_FN" "$REM_FN"; do
+    if cek_ada aws_ lambda get-function-configuration --function-name "$fn"; then
+      aws_ lambda delete-function --function-name "$fn" && ok "Lambda $fn dihapus"
+    fi
+  done
+  local topic
+  topic="$(aws_ sns list-topics --output text --query "Topics[?ends_with(TopicArn, ':$TOPIC_NAME')].TopicArn | [0]")"
+  if [[ "$topic" != "None" && -n "$topic" ]]; then
+    aws_ sns delete-topic --topic-arn "$topic" && ok "topic $TOPIC_NAME dihapus"
+  fi
+  if cek_ada aws_ cloudformation describe-stacks --stack-name "$STACK"; then
+    aws_ cloudformation delete-stack --stack-name "$STACK"
+    aws_ cloudformation wait stack-delete-complete --stack-name "$STACK"
+    ok "stack $STACK dan tabel $TABLE dihapus"
+  fi
+  rm -f "$URL_FILE"
+  info "Selesai. Log CloudWatch (/aws/lambda/lab-loan-*) hilang bersama Lambda atau kedaluwarsa sendiri."
+}
+
 case "${1:-deploy}" in
   deploy|"") cmd_deploy ;;
   kredensial) cmd_kredensial ;;
   simpan) cmd_simpan ;;
   status) cmd_status ;;
-  -h|--help|help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) fail "perintah tidak dikenal: $1 (pakai: kredensial, deploy, simpan, status)" ;;
+  bersihkan) cmd_bersihkan "$@" ;;
+  -h|--help|help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) fail "perintah tidak dikenal: $1 (pakai: kredensial, deploy, simpan, status, bersihkan)" ;;
 esac

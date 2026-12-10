@@ -26,9 +26,10 @@ class LocalHTTP(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         payload = self.rfile.read(length).decode("utf-8") if length else None
         params = {}
-        if route.startswith("/peminjaman/"):
-            params["id"] = route.split("/")[-1]
-            route = "/peminjaman/{id}"
+        for prefix in ("/peminjaman/", "/pengajuan/"):
+            if route.startswith(prefix):
+                params["id"] = route.split("/")[-1]
+                route = prefix + "{id}"
         result = handler({
             "version": "2.0", "routeKey": f"{self.command} {route}",
             "headers": headers, "body": payload, "pathParameters": params,

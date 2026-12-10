@@ -20,6 +20,8 @@ STATUSES = {"Aktif", "Terlambat", "Dikembalikan"}
 CODE = re.compile(r"[A-Za-z0-9-]{1,40}")
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})")
+NIM = re.compile(r"[A-Za-z0-9/.\-]{5,30}")
+REQUEST_FIELDS = {"kodeKomponen", "namaPemohon", "nim", "emailPemohon", "keperluan", "durasiHari"}
 log = logging.getLogger(__name__)
 
 
@@ -112,6 +114,8 @@ def public_loan(item, now):
             "batasKembali", "waktuKembali", "pengingatTerkirimPada",
         )
     }
+    if item.get("nim"):
+        data["nim"] = item["nim"]
     if data["waktuKembali"] is not None:
         data["status"] = "Dikembalikan"
     elif data["batasKembali"] <= now:
@@ -132,6 +136,127 @@ def public_loan(item, now):
     else:
         data["statusPengingat"] = "Tidak dijadwalkan"
     return data
+
+
+def text_field(data, key, low, high, message):
+    value = data[key]
+    if not isinstance(value, str) or not low <= len(value.strip()) <= high:
+        raise InvalidInput(message)
+    return value.strip()
+
+
+def clean_request(data):
+    if set(data) != REQUEST_FIELDS:
+        raise InvalidInput("Isi kode unit, nama, NIM, email, keperluan, dan lama pinjam.")
+    code = code_value(data["kodeKomponen"])
+    if code not in load_catalog()[1]:
+        raise InvalidInput("Kode komponen tidak terdaftar dalam katalog CRSP.")
+    nim = text_field(data, "nim", 5, 30, "NIM harus berisi 5 sampai 30 karakter.")
+    if not NIM.fullmatch(nim):
+        raise InvalidInput("NIM hanya boleh berisi huruf, angka, garis miring, titik, atau tanda hubung.")
+    email = clean_values({"emailPeminjam": data["emailPemohon"]}, None)["emailPeminjam"]
+    days = data["durasiHari"]
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 14:
+        raise InvalidInput("Lama pinjam harus 1 sampai 14 hari.")
+    return {
+        "kodeKomponen": code,
+        "namaPemohon": text_field(data, "namaPemohon", 1, 100, "Nama harus berisi 1 sampai 100 karakter."),
+        "nim": nim,
+        "emailPemohon": email,
+        "keperluan": text_field(data, "keperluan", 10, 300, "Jelaskan keperluan dalam 10 sampai 300 karakter."),
+        "durasiHari": days,
+    }
+
+
+def public_request(item, loan=None, staff=False, now=None):
+    data = {key: item.get(key) for key in (
+        "id", "kodeKomponen", "namaPemohon", "status", "durasiHari", "waktuPengajuan",
+        "waktuDiproses", "catatanPengurus", "idPeminjaman",
+    )}
+    data["durasiHari"] = int(data["durasiHari"])
+    data["namaKomponen"] = load_catalog()[1][item["kodeKomponen"]]["nama"]
+    if staff:
+        data.update({key: item.get(key) for key in ("nim", "emailPemohon", "keperluan")})
+    if loan is not None:
+        shown = public_loan(loan, now)
+        data["batasKembali"] = shown["batasKembali"]
+        data["waktuKembali"] = shown["waktuKembali"]
+        data["statusPeminjaman"] = shown["status"]
+    return data
+
+
+def request_loan(store, item, now):
+    if not item.get("idPeminjaman"):
+        return None
+    try:
+        return store.get(item["idPeminjaman"])
+    except NotFound:
+        return None
+
+
+def uuid_param(event):
+    try:
+        return str(UUID((event.get("pathParameters") or {}).get("id", "")))
+    except ValueError as error:
+        raise InvalidInput("ID harus berupa UUID.") from error
+
+
+def public_request_route(event, store):
+    key = event.get("routeKey")
+    now = utc_text(datetime.now(UTC))
+    if key == "POST /pengajuan":
+        values = clean_request(read_body(event))
+        if store.has_active_loan(values["kodeKomponen"]):
+            raise Conflict("Unit ini sedang dipinjam. Pilih unit lain atau coba lagi nanti.")
+        request_id = str(uuid4())
+        item = {"pk": f"AJUKAN#{request_id}", "id": request_id, "status": "Menunggu",
+                "waktuPengajuan": now, "versi": 1, **values}
+        store.create_request(item)
+        return response(201, public_request(item))
+    item = store.get_request(uuid_param(event))
+    return response(200, public_request(item, request_loan(store, item, now), now=now))
+
+
+def staff_request_route(event, store, now, timestamp):
+    key = event.get("routeKey")
+    if key == "GET /pengajuan":
+        status = (event.get("queryStringParameters") or {}).get("status")
+        if status is not None and status not in {"Menunggu", "Disetujui", "Ditolak"}:
+            raise InvalidInput("Status harus Menunggu, Disetujui, atau Ditolak.")
+        rows = [public_request(item, request_loan(store, item, timestamp), True, timestamp)
+                for item in store.list_requests() if status is None or item["status"] == status]
+        return response(200, sorted(rows, key=lambda row: row["waktuPengajuan"], reverse=True))
+    item = store.get_request(uuid_param(event))
+    if key == "DELETE /pengajuan/{id}":
+        store.delete_request(item)
+        return response(204)
+    data = read_body(event)
+    note = None
+    if "catatan" in data:
+        note = text_field(data, "catatan", 1, 200, "Catatan harus berisi 1 sampai 200 karakter.")
+    if item["status"] != "Menunggu":
+        raise Conflict("Pengajuan sudah diproses.")
+    if data.get("setujui") is True and set(data) <= {"setujui", "batasKembali", "catatan"}:
+        if "batasKembali" in data:
+            due = clean_values({"batasKembali": data["batasKembali"]}, now)["batasKembali"]
+        else:
+            due = utc_text(now + timedelta(days=int(item["durasiHari"])))
+        loan_id = str(uuid4())
+        loan = {"pk": f"PINJAM#{loan_id}", "id": loan_id, "kodeKomponen": item["kodeKomponen"],
+                "namaPeminjam": item["namaPemohon"], "emailPeminjam": item["emailPemohon"],
+                "nim": item["nim"], "idPengajuan": item["id"], "waktuPinjam": timestamp,
+                "batasKembali": due, "versi": 1}
+        changes = {"status": "Disetujui", "idPeminjaman": loan_id, "waktuDiproses": timestamp}
+        if note:
+            changes["catatanPengurus"] = note
+        store.approve_request(item, loan, changes)
+        item = {**item, **changes, "versi": item["versi"] + 1}
+        return response(200, public_request(item, loan, True, timestamp))
+    if data.get("tolak") is True and note and set(data) == {"tolak", "catatan"}:
+        changes = {"status": "Ditolak", "catatanPengurus": note, "waktuDiproses": timestamp}
+        store.reject_request(item, changes)
+        return response(200, public_request({**item, **changes}, None, True, timestamp))
+    raise InvalidInput("Kirim setujui bernilai true, atau tolak bernilai true beserta catatan.")
 
 
 def response(status, payload=None):
@@ -174,6 +299,9 @@ def route(event, store):
         result = [item for item in items if status is None or item["status"] == status]
         return response(200, sorted(result, key=lambda item: item["waktuPinjam"], reverse=True))
 
+    if key in {"GET /pengajuan", "PATCH /pengajuan/{id}", "DELETE /pengajuan/{id}"}:
+        return staff_request_route(event, store, now, timestamp)
+
     if key not in {"PATCH /peminjaman/{id}", "DELETE /peminjaman/{id}"}:
         return response(404, {"pesan": "Route tidak ditemukan."})
     try:
@@ -209,9 +337,9 @@ def normalize_function_url(event):
     http = (event.get("requestContext") or {}).get("http") or {}
     method = http.get("method", "")
     path = event.get("rawPath") or http.get("path", "")
-    match = re.fullmatch(r"/peminjaman/([^/]+)", path)
-    if match and method in {"PATCH", "DELETE"}:
-        return {**event, "routeKey": f"{method} /peminjaman/{{id}}", "pathParameters": {"id": match[1]}}
+    match = re.fullmatch(r"/(peminjaman|pengajuan)/([^/]+)", path)
+    if match and (method in {"PATCH", "DELETE"} or (match[1] == "pengajuan" and method == "GET")):
+        return {**event, "routeKey": f"{method} /{match[1]}/{{id}}", "pathParameters": {"id": match[2]}}
     return {**event, "routeKey": f"{method} {path}"}
 
 
@@ -222,6 +350,8 @@ def handler(event, _context):
             return page_response()
         if event.get("routeKey") == "GET /katalog":
             return catalog_response(get_store())
+        if event.get("routeKey") in {"POST /pengajuan", "GET /pengajuan/{id}"}:
+            return public_request_route(event, get_store())
         configured = os.environ.get("WEB_ACCESS_TOKEN", "")
         if len(configured) < 32 or not configured.isascii():
             return response(503, {"pesan": "Akses petugas belum dikonfigurasi."})
@@ -240,3 +370,14 @@ def handler(event, _context):
     except Exception:
         log.exception("Operasi peminjaman gagal.")
         return response(500, {"pesan": "Terjadi kesalahan di server."})
+
+
+if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") and os.environ.get("TABLE_NAME"):
+    # Fase init Lambda: klien boto3, katalog, dan halaman disiapkan sebelum request
+    # pertama, sehingga environment baru tidak membuat pengguna menunggu.
+    from web_page import build_page
+
+    get_store()
+    load_catalog()
+    build_page()
+
