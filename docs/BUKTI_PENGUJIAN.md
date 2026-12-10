@@ -78,7 +78,7 @@ Hasil (11:37:40 sampai 11:37:54 UTC): `LULUS: data tetap ada setelah Lambda rest
 | Pemulihan | Reserved concurrency kembali 10, `GET /katalog` kembali 200 | 200 pada 11:38:02 UTC, 4 detik setelah dipulihkan |
 | Data utuh | Transaksi yang dibuat sebelum kegagalan masih terbaca | Terbaca, lalu dibersihkan |
 
-Pemulihan lebih berat, yaitu seluruh resource hilang saat sesi Sandbox berakhir: jalankan `scripts/pulihkan_aws.sh simpan` sebelum sesi habis, lalu `scripts/pulihkan_aws.sh` pada sesi baru. Skrip membuat ulang resource dan memulihkan isi tabel dari cadangan hanya bila tabel masih kosong.
+Pemulihan lebih berat, yaitu seluruh resource hilang saat sesi Sandbox berakhir: jalankan `scripts/pulihkan_aws.sh simpan` sebelum sesi habis, lalu `scripts/pulihkan_aws.sh` pada sesi baru. Skrip membuat ulang resource, lalu mencoba memulihkan isi tabel dari cadangan bila tabel masih kosong. Pada sesi Sandbox 10 Desember 2026 pukul 21.30 WIB, penulisan langsung ke tabel ditolak, sehingga pemulihan dilewati.
 
 ## 5. Keamanan
 

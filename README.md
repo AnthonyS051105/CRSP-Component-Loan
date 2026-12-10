@@ -64,7 +64,7 @@ scripts/pulihkan_aws.sh status       # cek resource dan URL
 scripts/pulihkan_aws.sh simpan       # cadangkan isi tabel sebelum sesi habis
 ~~~
 
-Kode akses, URL terakhir, email pengurus, dan cadangan tabel disimpan di `~/.config/crsp/` dengan izin 600, di luar repository. Isi `~/.config/crsp/email_pengurus` dengan email penerima pengingat. Setiap sesi baru membuat topic SNS baru, sehingga email konfirmasi langganan perlu diklik lagi. Cadangan hanya dipulihkan ke tabel yang masih kosong agar data yang lebih baru tidak tertimpa.
+Kode akses, URL terakhir, email pengurus, dan cadangan tabel disimpan di `~/.config/crsp/` dengan izin 600, di luar repository. Isi `~/.config/crsp/email_pengurus` dengan email penerima pengingat. Setiap sesi baru membuat topic SNS baru, sehingga email konfirmasi langganan perlu diklik lagi. Cadangan hanya dipulihkan ke tabel yang masih kosong agar data yang lebih baru tidak tertimpa. Bila Sandbox menolak penulisan langsung ke tabel, skrip melewati pemulihan dan data diisi lagi lewat website.
 
 ## Website
 
