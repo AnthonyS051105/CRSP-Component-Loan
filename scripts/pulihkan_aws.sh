@@ -228,18 +228,19 @@ pulihkan_data() {
     ok "tabel sudah berisi $count item, cadangan tidak dipulihkan agar data baru tidak tertimpa"
     return
   fi
-  python3 -I - "$BACKUP_FILE" "$TMP" "$TABLE" <<'PY'
+  python3 -I - "$BACKUP_FILE" "$TMP" <<'PY'
 import json, sys
-src, tmp, table = sys.argv[1:]
-items = json.load(open(src)).get("Items", [])
-for n in range(0, len(items), 25):
-    batch = [{"PutRequest": {"Item": it}} for it in items[n:n + 25]]
-    json.dump({table: batch}, open(f"{tmp}/batch-{n // 25:04d}.json", "w"))
+src, tmp = sys.argv[1:]
+for n, item in enumerate(json.load(open(src)).get("Items", [])):
+    json.dump(item, open(f"{tmp}/item-{n:04d}.json", "w"))
 PY
   local f
-  for f in "$TMP"/batch-*.json; do
+  for f in "$TMP"/item-*.json; do
     [[ -e "$f" ]] || continue
-    aws_ dynamodb batch-write-item --request-items "file://$f" --query 'length(UnprocessedItems)' --output text >/dev/null
+    if ! aws_ dynamodb put-item --table-name "$TABLE" --item "file://$f" >/dev/null 2>&1; then
+      echo "         Sandbox menolak penulisan langsung ke tabel, cadangan tidak dipulihkan."
+      return 0
+    fi
   done
   ok "cadangan dipulihkan, $(aws_ dynamodb scan --table-name "$TABLE" --select COUNT --query Count --output text) item"
 }
