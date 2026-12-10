@@ -31,3 +31,9 @@ SNS NumberOfNotificationsDelivered         1  [('18:00', 1)]
 SNS NumberOfNotificationsFailed            0  []
 
 == Langganan SNS: email (PendingConfirmation)
+
+== Uji ulang setelah langganan email dikonfirmasi (10 Desember 2026)
+Langganan SNS: email (Confirmed)
+PINJAM#59496b09-9a4b-4a35-83a2-eee175556fd2 (CRSP-HCSR04-01, jatuh tempo +20 jam)
+pengingatTerkirimPada = 2026-12-10T12:07:42.080235Z
+EventBridge rule setelah uji: DISABLED

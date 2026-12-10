@@ -106,7 +106,7 @@ Uji jalur pengingat: transaksi CRSP-UNO-01 dengan tenggat 20 jam ke depan dibuat
 | EventBridge TriggeredRules / Invocations / FailedInvocations | 1 / 1 / 0 |
 | SNS NumberOfMessagesPublished / NotificationsFailed | 1 / 0 |
 
-Sumber: [pengingat-dan-monitoring.log](bukti/pengingat-dan-monitoring.log). Email ringkasan hanya sampai ke langganan SNS yang sudah dikonfirmasi; screenshot email di kotak masuk pengurus diambil saat demo.
+Sumber: [pengingat-dan-monitoring.log](bukti/pengingat-dan-monitoring.log). Setelah langganan email dikonfirmasi, uji diulang pada 12:07 UTC dengan transaksi CRSP-HCSR04-01 dan ringkasan diterbitkan ke langganan yang aktif. Tabel metrik di atas diambil sebelum uji ulang ini. Screenshot email di kotak masuk pengurus diambil saat demo.
 
 ## 7. Tes otomatis lokal
 
