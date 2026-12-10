@@ -115,6 +115,7 @@ Nomor akun, ARN, dan alamat email pribadi ditutupi.
 | Bukti | Berkas |
 | --- | --- |
 | DynamoDB: item `PINJAM#`, `AKTIF#`, `AJUKAN#` | [aws-01](bukti/aws-01-dynamodb.png), [aws-01b](bukti/aws-01b-dynamodb-item.png) |
+| Daftar Lambda: `lab-loan-api-track-c` dan `lab-loan-reminder-track-c` | [aws-02](bukti/aws-02-lambda-functions.png) |
 | Lambda Function URL, auth type `NONE` | [aws-03](bukti/aws-03-function-url.png) |
 | CloudWatch: Invocations, Errors, Throttles | [aws-04](bukti/aws-04-cloudwatch.png) |
 | EventBridge rule: jadwal dan target | [aws-05a](bukti/aws-05a-eventbridge-jadwal.png), [aws-05b](bukti/aws-05b-eventbridge-target.png) |
