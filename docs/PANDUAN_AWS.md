@@ -1,8 +1,8 @@
-# Panduan deployment AWS Academy Sandbox untuk Website CRSP
+# Panduan deployment AWS Academy Learner Lab untuk Website CRSP
 
-Dokumen ini adalah deployment plan yang sudah dijalankan dan diuji di AWS Academy Cloud Foundations Sandbox, Region `us-east-1`. Alur request memakai Lambda Function URL, Lambda, dan DynamoDB. Alur pengingat memakai EventBridge rule, Lambda, dan SNS. CloudWatch dipakai untuk log dan metrik, sedangkan CloudFormation dipakai satu kali untuk membuat tabel.
+Dokumen ini adalah deployment plan yang sudah dijalankan dan diuji di AWS Academy Learner Lab, Region `us-east-1` (deployment terakhir 10 Desember 2026). Alur request memakai Lambda Function URL, Lambda, dan DynamoDB. Alur pengingat memakai EventBridge rule, Lambda, dan SNS. CloudWatch dipakai untuk log dan metrik, sedangkan CloudFormation dipakai satu kali untuk membuat tabel.
 
-Rancangan awal memakai API Gateway, EventBridge Scheduler, dan Amazon SES. Ketiganya ditolak oleh Sandbox dengan `AccessDeniedException`, baik saat dibuat langsung maupun lewat CloudFormation dengan `LabRole`. Karena itu diganti dengan layanan yang diizinkan, seperti dijelaskan di bagian "Penyesuaian terhadap pembatasan Sandbox".
+Rancangan awal memakai API Gateway, EventBridge Scheduler, dan Amazon SES. Ketiganya ditolak oleh Learner Lab dengan `AccessDeniedException`, baik saat dibuat langsung maupun lewat CloudFormation dengan `LabRole`. Karena itu diganti dengan layanan yang diizinkan, seperti dijelaskan di bagian "Penyesuaian terhadap pembatasan Learner Lab".
 
 ## 1. Persiapan
 
@@ -18,7 +18,7 @@ cd CRSP-Component-Loan
 
 ## 2. Deployment cepat dengan satu skrip
 
-Sandbox menghapus semua resource ketika sesi berakhir, jadi seluruh langkah di bagian 3 sudah dibuat menjadi skrip yang aman dijalankan berulang.
+Kredensial lab berganti setiap sesi dan resource bisa hilang saat lab di-reset, jadi seluruh langkah di bagian 3 sudah dibuat menjadi skrip yang aman dijalankan berulang.
 
 ```bash
 scripts/pulihkan_aws.sh kredensial   # tempel kredensial AWS CLI, lalu tekan Ctrl-D
@@ -33,7 +33,7 @@ Skrip membaca atau membuat dua berkas di `~/.config/crsp/` dengan izin 600, di l
 
 ### 3.1 Tabel DynamoDB lewat CloudFormation
 
-Role login Sandbox (`voclabs`) tidak boleh menjalankan `dynamodb:CreateTable`. Tabel dibuat lewat CloudFormation dengan service role `LabRole`, yang memiliki izin DynamoDB.
+Role login lab (`voclabs`) tidak boleh menjalankan `dynamodb:CreateTable`. Tabel dibuat lewat CloudFormation dengan service role `LabRole`, yang memiliki izin DynamoDB.
 
 ```bash
 aws cloudformation create-stack --region us-east-1 --stack-name crsp-track-c-ddb \
@@ -42,18 +42,18 @@ aws cloudformation create-stack --region us-east-1 --stack-name crsp-track-c-ddb
 aws cloudformation wait stack-create-complete --region us-east-1 --stack-name crsp-track-c-ddb
 ```
 
-Tabel bernama `lab-loan-track-c` memakai partition key `pk` bertipe String dan kapasitas On-demand. Item `PINJAM#<uuid>` berisi transaksi, sedangkan item `AKTIF#<kode>` menandai unit yang sedang dipinjam.
+Tabel bernama `lab-loan-track-c` memakai partition key `pk` bertipe String dan kapasitas On-demand. Item `PINJAM#<uuid>` berisi transaksi dan `AKTIF#<kode>` menandai unit yang sedang dipinjam. Item `AJUKAN#<uuid>` berisi pengajuan mahasiswa dan `MENUNGGU#<kode>#<NIM>` mencegah pengajuan ganda. Tabel tidak memerlukan indeks tambahan.
 
 ### 3.2 Lambda Peminjaman
 
 1. Jalankan `python scripts/kemas_lambda.py` untuk menghasilkan `dist/lambda-track-c.zip`.
-2. Buat fungsi `lab-loan-api-track-c` dengan runtime Python 3.12, handler `loan_api.handler`, timeout 15 detik, dan execution role `LabRole`.
+2. Buat fungsi `lab-loan-api-track-c` dengan runtime Python 3.12, handler `loan_api.handler`, memori 256 MB, timeout 15 detik, dan execution role `LabRole`. Saat fase init, fungsi sudah membuat client DynamoDB dan menyiapkan halaman, sehingga request pertama tidak menunggu inisialisasi.
 3. Set environment variable `TABLE_NAME=lab-loan-track-c`. Set `WEB_ACCESS_TOKEN` ke kode acak yang dibuat sendiri dengan `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Simpan kode itu secara privat dan jangan masukkan ke Git.
 4. Jalankan Lambda Test dengan `event/get-peminjaman.json`. Ganti `ISI_KODE_AKSES_PETUGAS` di console dengan token Anda. Untuk tabel kosong, hasilnya `statusCode: 200` dan `body: "[]"`.
 
 ### 3.3 Function URL
 
-Function URL pengganti API Gateway dibuat dengan auth type NONE. Halaman dan katalog bersifat publik, sedangkan empat route transaksi tetap meminta kode akses Bearer yang diperiksa Lambda. Function URL publik membutuhkan dua statement pada resource-based policy. Jika salah satunya tidak ada, setiap request mendapat HTTP 403.
+Function URL pengganti API Gateway dibuat dengan auth type NONE. Halaman, katalog, pengiriman pengajuan, dan cek status pengajuan bersifat publik, sedangkan route peminjaman dan pengelolaan pengajuan tetap meminta kode akses Bearer yang diperiksa Lambda. Function URL publik membutuhkan dua statement pada resource-based policy. Jika salah satunya tidak ada, setiap request mendapat HTTP 403.
 
 ```bash
 aws lambda create-function-url-config --function-name lab-loan-api-track-c --auth-type NONE
@@ -80,22 +80,24 @@ Mode pengingat diatur oleh `REMINDER_MODE`. Mode `PREVIEW` hanya menghitung kand
 
 ## 4. Uji dan bukti
 
-Jalankan smoke test dari root repository. Skrip membaca `WEB_ACCESS_TOKEN` dari environment atau meminta kodenya secara interaktif.
+Jalankan dari root repository. Skrip membaca `WEB_ACCESS_TOKEN` dari environment atau meminta kodenya secara interaktif. Log yang dihasilkan tidak memuat kode akses.
 
 ```bash
-mkdir -p bukti
 set -o pipefail
-python scripts/uji_http.py --url 'HTTPS_FUNCTION_URL' --region us-east-1 \
-  --kode CRSP-ESP32-01 --simpan-bukti 2>&1 | tee bukti/uji-http-track-c.txt
+export WEB_ACCESS_TOKEN="$(cat ~/.config/crsp/web_access_token)"
+URL="$(cat ~/.config/crsp/function_url)"
+python scripts/uji_http.py --url "$URL" --region us-east-1 \
+  --kode CRSP-ESP32-01 --simpan-bukti 2>&1 | tee docs/bukti/uji-http.log
+python scripts/uji_ketahanan.py --url "$URL" 2>&1 | tee docs/bukti/uji-ketahanan.log
 ```
 
-Skrip memeriksa katalog publik serta 201 untuk create, 200 untuk read dan update, 409 untuk pinjaman ganda, 422 untuk input tidak valid, dan 204 untuk delete. Opsi `--simpan-bukti` menyisakan satu transaksi selesai yang bisa dicocokkan dengan item `PINJAM#<uuid>` di DynamoDB.
+`uji_http.py` memeriksa katalog publik, 401 tanpa kode akses, 201 untuk create, 200 untuk read dan update, 409 untuk pinjaman ganda, 422 untuk input tidak valid, 204 untuk delete, serta alur pengajuan mahasiswa dari kirim, cek status, disetujui, sampai dikembalikan. Opsi `--simpan-bukti` menyisakan satu transaksi selesai yang bisa dicocokkan dengan item `PINJAM#<uuid>` di DynamoDB. `uji_ketahanan.py` memaksa Lambda restart lewat perubahan konfigurasi, lalu menyetel reserved concurrency ke 0 (HTTP 429) dan memulihkannya ke 10, sambil memastikan data tetap terbaca.
 
-Bukti AWS yang dikumpulkan adalah tabel dan item DynamoDB, stack CloudFormation, runtime dan execution role Lambda, Function URL beserta policy-nya, hasil Lambda Test, output smoke test, serta rule EventBridge, topic SNS, dan email ringkasan.
+Hasil uji 10 Desember 2026 tersimpan di `docs/bukti/` dan dirangkum di [BUKTI_PENGUJIAN.md](BUKTI_PENGUJIAN.md).
 
-## 5. Penyesuaian terhadap pembatasan Sandbox
+## 5. Penyesuaian terhadap pembatasan Learner Lab
 
-| Layanan rancangan awal | Hasil di Sandbox | Pengganti |
+| Layanan rancangan awal | Hasil di Learner Lab | Pengganti |
 | --- | --- | --- |
 | API Gateway HTTP API | `apigateway:POST` ditolak, juga lewat REST API, quick-create, Region us-west-2, dan CloudFormation dengan `LabRole` | Lambda Function URL dengan reserved concurrency |
 | EventBridge Scheduler | `scheduler:CreateSchedule` ditolak | EventBridge scheduled rule |
@@ -114,7 +116,17 @@ Jika ada hambatan lain, periksa hal berikut.
 | Email SNS tidak diterima | Pastikan langganan berstatus Confirmed dan cek folder spam. |
 | `ExpiredToken` | Sesi lab berakhir. Start Lab lagi dan jalankan `scripts/pulihkan_aws.sh kredensial`. |
 
-## 6. Menjalankan lokal
+## 6. Membersihkan resource
+
+```bash
+scripts/pulihkan_aws.sh simpan              # opsional: cadangkan isi tabel ke ~/.config/crsp/
+scripts/pulihkan_aws.sh bersihkan           # ketik HAPUS untuk konfirmasi
+scripts/pulihkan_aws.sh status              # pastikan semua resource sudah tidak ada
+```
+
+Perintah `bersihkan` menghapus target dan rule EventBridge, Function URL, kedua Lambda, topic SNS, serta stack CloudFormation beserta tabel DynamoDB. Log group CloudWatch tidak dikenai biaya berarti untuk volume demo, tetapi bisa dihapus manual dari console.
+
+## 7. Menjalankan lokal
 
 Siapkan Python 3.12 dan DynamoDB Local pada loopback, lalu jalankan server demo.
 

@@ -1,0 +1,33 @@
+# Bukti jalur pengingat dan monitoring, dibuat 2026-12-10 11:54 UTC (WIB = UTC+7)
+# Nomor akun disamarkan. Alamat email pelanggan SNS tidak dicetak.
+
+== EventBridge rule
+Name=crsp-reminder-track-c Schedule=rate(5 minutes) State=DISABLED
+Target: arn:aws:lambda:us-east-1:<ACCOUNT_ID>:function:lab-loan-reminder-track-c
+
+== Uji: pinjaman CRSP-UNO-01 jatuh tempo +20 jam, rule diaktifkan 11:50:53 UTC, dinonaktifkan 11:51:30 UTC
+pk = PINJAM#5c39ec36-57da-4256-9992-1475c10f8d71
+kodeKomponen = CRSP-UNO-01
+batasKembali = 2026-12-11T07:50:47.000000Z
+pengingatTerkirimPada = 2026-12-10T11:51:18.018827Z
+
+== CloudWatch Logs /aws/lambda/lab-loan-reminder-track-c (40 menit terakhir)
+11:51:17 INIT_START Runtime Version: python:3.12.mainlinev2.v86	Runtime Version ARN: arn:aws:lambda:us-east-1::runtime:9d15a516fef11563a8c452bd8d3fe5a5a120b73013e74783e925235557467534
+11:51:17 START RequestId: 8fde7427-0c1a-45e3-8e7c-befc7915e817 Version: $LATEST
+11:51:18 END RequestId: 8fde7427-0c1a-45e3-8e7c-befc7915e817
+11:51:18 REPORT RequestId: 8fde7427-0c1a-45e3-8e7c-befc7915e817	Duration: 443.77 ms	Billed Duration: 953 ms	Memory Size: 256 MB	Max Memory Used: 90 MB	Init Duration: 509.02 ms
+
+== CloudWatch Metrics, 2026-12-10 00:00 UTC sampai sekarang (jumlah, lalu per jam WIB)
+Lambda API Invocations                    94  [('18:00', 94)]
+Lambda API Errors                          0  []
+Lambda API Throttles                       1  [('18:00', 1)]
+Lambda Pengingat Invocations               1  [('18:00', 1)]
+Lambda Pengingat Errors                    0  []
+EventBridge TriggeredRules                 1  [('18:00', 1)]
+EventBridge Invocations                    1  [('18:00', 1)]
+EventBridge FailedInvocations              0  []
+SNS NumberOfMessagesPublished              1  [('18:00', 1)]
+SNS NumberOfNotificationsDelivered         1  [('18:00', 1)]
+SNS NumberOfNotificationsFailed            0  []
+
+== Langganan SNS: email (PendingConfirmation)

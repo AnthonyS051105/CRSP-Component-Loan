@@ -2,7 +2,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
-bukti/
+/bukti/
 dist/
 *.pem
 

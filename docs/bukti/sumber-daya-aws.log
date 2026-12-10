@@ -1,0 +1,104 @@
+# Resource AWS as-built, 2026-12-10 18:38 WIB, Region us-east-1
+# Environment variable Lambda sengaja tidak ditampilkan karena memuat kode akses.
+
+## Identitas (tanpa nomor akun lengkap)
+arn:aws:sts::************:assumed-role/voclabs/user5531624=<email disembunyikan>
+
+## CloudFormation stack
+------------------------------------------------------
+|                   DescribeStacks                   |
++--------+-------------------------------------------+
+|  Dibuat|  2026-12-10T11:32:55.447000+00:00         |
+|  Role  |  arn:aws:iam::************:role/LabRole   |
+|  Stack |  crsp-track-c-ddb                         |
+|  Status|  CREATE_COMPLETE                          |
++--------+-------------------------------------------+
+
+## DynamoDB
+--------------------------------------------------------------------
+|                           DescribeTable                          |
++------------------+-------+--------+---------+--------------------+
+|      Billing     | Item  | Kunci  | Status  |       Tabel        |
++------------------+-------+--------+---------+--------------------+
+|  PAY_PER_REQUEST |  0    |  pk    |  ACTIVE |  lab-loan-track-c  |
++------------------+-------+--------+---------+--------------------+
+
+## Lambda lab-loan-api-track-c
+----------------------------------------------------------
+|                GetFunctionConfiguration                |
++------------+-------------------------------------------+
+|  Arsitektur|  x86_64                                   |
+|  Handler   |  loan_api.handler                         |
+|  Memori    |  128                                      |
+|  Role      |  arn:aws:iam::************:role/LabRole   |
+|  Runtime   |  python3.12                               |
+|  Status    |  Active                                   |
+|  Timeout   |  15                                       |
++------------+-------------------------------------------+
+
+## Lambda lab-loan-reminder-track-c
+----------------------------------------------------------
+|                GetFunctionConfiguration                |
++------------+-------------------------------------------+
+|  Arsitektur|  x86_64                                   |
+|  Handler   |  reminder_preview.handler                 |
+|  Memori    |  128                                      |
+|  Role      |  arn:aws:iam::************:role/LabRole   |
+|  Runtime   |  python3.12                               |
+|  Status    |  Active                                   |
+|  Timeout   |  90                                       |
++------------+-------------------------------------------+
+
+## Reserved concurrency lab-loan-api-track-c
+----------------------------------------
+|        GetFunctionConcurrency        |
++--------------------------------+-----+
+|  ReservedConcurrentExecutions  |  10 |
++--------------------------------+-----+
+
+## Function URL
+-----------------------------------------------------------------------------------------
+|                                 GetFunctionUrlConfig                                  |
++------------+--------------------------------------------------------------------------+
+|  Auth      |  NONE                                                                    |
+|  InvokeMode|  BUFFERED                                                                |
+|  URL       |  https://dmgupqkzhyqv2wgc2a2sg2qedu0ntljj.lambda-url.us-east-1.on.aws/   |
++------------+--------------------------------------------------------------------------+
+
+## Resource policy lab-loan-api-track-c
+- FunctionURLAllowPublicAccess lambda:InvokeFunctionUrl principal * kondisi {"StringEquals": {"lambda:FunctionUrlAuthType": "NONE"}}
+- FunctionURLInvokeAllowPublicAccess lambda:InvokeFunction principal * kondisi {"Bool": {"lambda:InvokedViaFunctionUrl": "true"}}
+
+## Resource policy lab-loan-reminder-track-c
+- EventBridgeRuleInvoke lambda:InvokeFunction principal {'Service': 'events.amazonaws.com'}
+
+## EventBridge rule
+----------------------------------------------------------
+|                      DescribeRule                      |
++------------------+-------------------------+-----------+
+|      Jadwal      |          Rule           |  Status   |
++------------------+-------------------------+-----------+
+|  rate(5 minutes) |  crsp-reminder-track-c  |  DISABLED |
++------------------+-------------------------+-----------+
+arn:aws:lambda:us-east-1:************:function:lab-loan-reminder-track-c
+
+## SNS
+-------------------------------
+|     GetTopicAttributes      |
++-----------+-----------------+
+| Menunggu  |  Terkonfirmasi  |
++-----------+-----------------+
+|  1        |  0              |
++-----------+-----------------+
+
+## Isi tabel nyata (scan konsisten). ItemCount di atas diperbarui AWS kira-kira tiap 6 jam, jadi bisa tertinggal.
+Jumlah item: 1
+- batasKembali=2026-12-10T23:36:43.311298Z | kodeKomponen=CRSP-ESP32-01 | namaPeminjam=Peminjam Demo Revisi | pk=PINJAM#71b1650a-ce49-47f9-aad0-2878d6104709 | waktuKembali=2026-12-10T11:36:55.629540Z
+
+## Isi tabel setelah uji website dan pengingat, 2026-12-10 11:55 UTC (scan konsisten, 6 item; NIM dan email tidak dicetak)
+- pk=AJUKAN#3f585590-50cd-4995-806b-068b6cf6c0a8 | kodeKomponen=CRSP-DHT22-01 | status=Disetujui | namaPemohon=Rina Prameswari | idPeminjaman=2777cd12-959a-4e94-a8e2-42eca1617056
+- pk=AKTIF#CRSP-DHT22-01 | idPeminjaman=2777cd12-959a-4e94-a8e2-42eca1617056
+- pk=AKTIF#CRSP-UNO-01 | idPeminjaman=5c39ec36-57da-4256-9992-1475c10f8d71
+- pk=PINJAM#2777cd12-959a-4e94-a8e2-42eca1617056 | kodeKomponen=CRSP-DHT22-01 | namaPeminjam=Rina Prameswari | batasKembali=2026-12-24T11:43:13.783840Z | idPengajuan=3f585590-50cd-4995-806b-068b6cf6c0a8
+- pk=PINJAM#5c39ec36-57da-4256-9992-1475c10f8d71 | kodeKomponen=CRSP-UNO-01 | namaPeminjam=Bima Pratama | batasKembali=2026-12-11T07:50:47.000000Z | pengingatTerkirimPada=2026-12-10T11:51:18.018827Z
+- pk=PINJAM#71b1650a-ce49-47f9-aad0-2878d6104709 | kodeKomponen=CRSP-ESP32-01 | namaPeminjam=Peminjam Demo Revisi | batasKembali=2026-12-10T23:36:43.311298Z | waktuKembali=2026-12-10T11:36:55.629540Z

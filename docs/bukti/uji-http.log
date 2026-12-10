@@ -1,0 +1,63 @@
+# Uji HTTP terhadap Function URL, 2026-12-10 18:36 WIB
+# URL: https://dmgupqkzhyqv2wgc2a2sg2qedu0ntljj.lambda-url.us-east-1.on.aws/
+GET /katalog menghasilkan HTTP 200
+{"dataContoh": true, "komponen": [{"kodeKomponen": "CRSP-ESP32-01", "nama": "ESP32 DevKit", "kategori": "Mikrokontroler", "asalProyek": "Pemantauan ruang", "tahunCapstone": 2025, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-UNO-01", "nama": "Arduino Uno", "kategori": "Mikrokontroler", "asalProyek": "Kendali penyiraman", "tahunCapstone": 2024, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-HCSR04-01", "nama": "Sensor ultrasonik HC-SR04", "kategori": "Sensor", "asalProyek": "Pemantauan kapasitas tangki", "tahunCapstone": 2025, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-DHT22-01", "nama": "Sensor suhu DHT22", "kategori": "Sensor", "asalProyek": "Pemantauan ruang", "tahunCapstone": 2025, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-LCD-01", "nama": "LCD 16×2 I2C", "kategori": "Modul", "asalProyek": "Panel informasi meja", "tahunCapstone": 2024, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-BRD-01", "nama": "Breadboard 830 titik", "kategori": "Perlengkapan", "asalProyek": "Kit prototipe pengukuran", "tahunCapstone": 2024, "kondisi": "Layak pakai", "tersedia": true}]}
+GET /peminjaman?kodeKomponen=crsp-esp32-01 menghasilkan HTTP 200
+[]
+POST /peminjaman menghasilkan HTTP 422
+{"pesan": "Batas pengembalian harus berada di masa depan."}
+POST /peminjaman menghasilkan HTTP 201
+{"id": "71b1650a-ce49-47f9-aad0-2878d6104709", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Peminjam Demo", "emailPeminjam": "demo@example.com", "waktuPinjam": "2026-12-10T11:36:48.938097Z", "batasKembali": "2026-12-10T23:36:43.311298Z", "waktuKembali": null, "pengingatTerkirimPada": null, "status": "Aktif", "statusPengingat": "Segera jatuh tempo"}
+POST /peminjaman menghasilkan HTTP 409
+{"pesan": "Komponen masih dipinjam atau transaksi berubah. Silakan baca ulang data."}
+DELETE /peminjaman/71b1650a-ce49-47f9-aad0-2878d6104709 menghasilkan HTTP 409
+{"pesan": "Catat pengembalian sebelum menghapus transaksi."}
+GET /peminjaman?kodeKomponen=crsp-esp32-01 menghasilkan HTTP 200
+[{"id": "71b1650a-ce49-47f9-aad0-2878d6104709", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Peminjam Demo", "emailPeminjam": "demo@example.com", "waktuPinjam": "2026-12-10T11:36:48.938097Z", "batasKembali": "2026-12-10T23:36:43.311298Z", "waktuKembali": null, "pengingatTerkirimPada": null, "status": "Aktif", "statusPengingat": "Segera jatuh tempo"}]
+PATCH /peminjaman/71b1650a-ce49-47f9-aad0-2878d6104709 menghasilkan HTTP 200
+{"id": "71b1650a-ce49-47f9-aad0-2878d6104709", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Peminjam Demo Revisi", "emailPeminjam": "demo@example.com", "waktuPinjam": "2026-12-10T11:36:48.938097Z", "batasKembali": "2026-12-10T23:36:43.311298Z", "waktuKembali": null, "pengingatTerkirimPada": null, "status": "Aktif", "statusPengingat": "Segera jatuh tempo"}
+PATCH /peminjaman/71b1650a-ce49-47f9-aad0-2878d6104709 menghasilkan HTTP 200
+{"id": "71b1650a-ce49-47f9-aad0-2878d6104709", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Peminjam Demo Revisi", "emailPeminjam": "demo@example.com", "waktuPinjam": "2026-12-10T11:36:48.938097Z", "batasKembali": "2026-12-10T23:36:43.311298Z", "waktuKembali": "2026-12-10T11:36:55.629540Z", "pengingatTerkirimPada": null, "status": "Dikembalikan", "statusPengingat": "Tidak dijadwalkan"}
+PATCH /peminjaman/71b1650a-ce49-47f9-aad0-2878d6104709 menghasilkan HTTP 200
+{"id": "71b1650a-ce49-47f9-aad0-2878d6104709", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Peminjam Demo Revisi", "emailPeminjam": "demo@example.com", "waktuPinjam": "2026-12-10T11:36:48.938097Z", "batasKembali": "2026-12-10T23:36:43.311298Z", "waktuKembali": "2026-12-10T11:36:55.629540Z", "pengingatTerkirimPada": null, "status": "Dikembalikan", "statusPengingat": "Tidak dijadwalkan"}
+POST /peminjaman menghasilkan HTTP 201
+{"id": "64ff01b2-ed8d-4a34-8e76-18146e4167d6", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Peminjam Demo", "emailPeminjam": "demo@example.com", "waktuPinjam": "2026-12-10T11:36:58.401376Z", "batasKembali": "2026-12-10T23:36:43.311298Z", "waktuKembali": null, "pengingatTerkirimPada": null, "status": "Aktif", "statusPengingat": "Segera jatuh tempo"}
+PATCH /peminjaman/64ff01b2-ed8d-4a34-8e76-18146e4167d6 menghasilkan HTTP 200
+{"id": "64ff01b2-ed8d-4a34-8e76-18146e4167d6", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Peminjam Demo", "emailPeminjam": "demo@example.com", "waktuPinjam": "2026-12-10T11:36:58.401376Z", "batasKembali": "2026-12-10T23:36:43.311298Z", "waktuKembali": "2026-12-10T11:36:59.759691Z", "pengingatTerkirimPada": null, "status": "Dikembalikan", "statusPengingat": "Tidak dijadwalkan"}
+DELETE /peminjaman/64ff01b2-ed8d-4a34-8e76-18146e4167d6 menghasilkan HTTP 204
+Catatan demo untuk screenshot DynamoDB: PINJAM#71b1650a-ce49-47f9-aad0-2878d6104709
+Kode demo: CRSP-ESP32-01
+GET /peminjaman (tanpa kode akses) menghasilkan HTTP 401
+{"pesan": "Kode akses petugas tidak sesuai."}
+GET /pengajuan (tanpa kode akses) menghasilkan HTTP 401
+{"pesan": "Kode akses petugas tidak sesuai."}
+POST /peminjaman (tanpa kode akses) menghasilkan HTTP 401
+{"pesan": "Kode akses petugas tidak sesuai."}
+POST /pengajuan (tanpa kode akses) menghasilkan HTTP 422
+{"pesan": "NIM harus berisi 5 sampai 30 karakter."}
+POST /pengajuan (tanpa kode akses) menghasilkan HTTP 201
+{"id": "84dca075-12f5-4caa-85fa-e5e31c6db4c7", "kodeKomponen": "CRSP-ESP32-01", "namaPemohon": "Mahasiswa Demo", "status": "Menunggu", "durasiHari": 3, "waktuPengajuan": "2026-12-10T11:37:08.023002Z", "waktuDiproses": null, "catatanPengurus": null, "idPeminjaman": null, "namaKomponen": "ESP32 DevKit"}
+POST /pengajuan (tanpa kode akses) menghasilkan HTTP 409
+{"pesan": "Anda masih punya pengajuan yang menunggu untuk unit ini."}
+GET /pengajuan/84dca075-12f5-4caa-85fa-e5e31c6db4c7 (tanpa kode akses) menghasilkan HTTP 200
+{"id": "84dca075-12f5-4caa-85fa-e5e31c6db4c7", "kodeKomponen": "CRSP-ESP32-01", "namaPemohon": "Mahasiswa Demo", "status": "Menunggu", "durasiHari": 3, "waktuPengajuan": "2026-12-10T11:37:08.023002Z", "waktuDiproses": null, "catatanPengurus": null, "idPeminjaman": null, "namaKomponen": "ESP32 DevKit"}
+PATCH /pengajuan/84dca075-12f5-4caa-85fa-e5e31c6db4c7 (tanpa kode akses) menghasilkan HTTP 401
+{"pesan": "Kode akses petugas tidak sesuai."}
+DELETE /pengajuan/84dca075-12f5-4caa-85fa-e5e31c6db4c7 menghasilkan HTTP 409
+{"pesan": "Pengajuan masih menunggu atau sudah berubah."}
+PATCH /pengajuan/84dca075-12f5-4caa-85fa-e5e31c6db4c7 menghasilkan HTTP 200
+{"id": "84dca075-12f5-4caa-85fa-e5e31c6db4c7", "kodeKomponen": "CRSP-ESP32-01", "namaPemohon": "Mahasiswa Demo", "status": "Disetujui", "durasiHari": 3, "waktuPengajuan": "2026-12-10T11:37:08.023002Z", "waktuDiproses": "2026-12-10T11:37:15.055837Z", "catatanPengurus": "Ambil di sekretariat", "idPeminjaman": "682d947b-9cfd-4fba-b96e-77034e69a52d", "namaKomponen": "ESP32 DevKit", "nim": "00/000000/TK/00000", "emailPemohon": "mahasiswa@example.com", "keperluan": "Uji otomatis alur pengajuan CRSP", "batasKembali": "2026-12-13T11:37:15.055837Z", "waktuKembali": null, "statusPeminjaman": "Aktif"}
+GET /katalog (tanpa kode akses) menghasilkan HTTP 200
+{"dataContoh": true, "komponen": [{"kodeKomponen": "CRSP-ESP32-01", "nama": "ESP32 DevKit", "kategori": "Mikrokontroler", "asalProyek": "Pemantauan ruang", "tahunCapstone": 2025, "kondisi": "Layak pakai", "tersedia": false}, {"kodeKomponen": "CRSP-UNO-01", "nama": "Arduino Uno", "kategori": "Mikrokontroler", "asalProyek": "Kendali penyiraman", "tahunCapstone": 2024, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-HCSR04-01", "nama": "Sensor ultrasonik HC-SR04", "kategori": "Sensor", "asalProyek": "Pemantauan kapasitas tangki", "tahunCapstone": 2025, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-DHT22-01", "nama": "Sensor suhu DHT22", "kategori": "Sensor", "asalProyek": "Pemantauan ruang", "tahunCapstone": 2025, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-LCD-01", "nama": "LCD 16×2 I2C", "kategori": "Modul", "asalProyek": "Panel informasi meja", "tahunCapstone": 2024, "kondisi": "Layak pakai", "tersedia": true}, {"kodeKomponen": "CRSP-BRD-01", "nama": "Breadboard 830 titik", "kategori": "Perlengkapan", "asalProyek": "Kit prototipe pengukuran", "tahunCapstone": 2024, "kondisi": "Layak pakai", "tersedia": true}]}
+POST /pengajuan (tanpa kode akses) menghasilkan HTTP 409
+{"pesan": "Unit ini sedang dipinjam. Pilih unit lain atau coba lagi nanti."}
+PATCH /peminjaman/682d947b-9cfd-4fba-b96e-77034e69a52d menghasilkan HTTP 200
+{"id": "682d947b-9cfd-4fba-b96e-77034e69a52d", "kodeKomponen": "CRSP-ESP32-01", "namaPeminjam": "Mahasiswa Demo", "emailPeminjam": "mahasiswa@example.com", "waktuPinjam": "2026-12-10T11:37:15.055837Z", "batasKembali": "2026-12-13T11:37:15.055837Z", "waktuKembali": "2026-12-10T11:37:19.201678Z", "pengingatTerkirimPada": null, "nim": "00/000000/TK/00000", "status": "Dikembalikan", "statusPengingat": "Tidak dijadwalkan"}
+GET /pengajuan/84dca075-12f5-4caa-85fa-e5e31c6db4c7 (tanpa kode akses) menghasilkan HTTP 200
+{"id": "84dca075-12f5-4caa-85fa-e5e31c6db4c7", "kodeKomponen": "CRSP-ESP32-01", "namaPemohon": "Mahasiswa Demo", "status": "Disetujui", "durasiHari": 3, "waktuPengajuan": "2026-12-10T11:37:08.023002Z", "waktuDiproses": "2026-12-10T11:37:15.055837Z", "catatanPengurus": "Ambil di sekretariat", "idPeminjaman": "682d947b-9cfd-4fba-b96e-77034e69a52d", "namaKomponen": "ESP32 DevKit", "batasKembali": "2026-12-13T11:37:15.055837Z", "waktuKembali": "2026-12-10T11:37:19.201678Z", "statusPeminjaman": "Dikembalikan"}
+DELETE /peminjaman/682d947b-9cfd-4fba-b96e-77034e69a52d menghasilkan HTTP 204
+DELETE /pengajuan/84dca075-12f5-4caa-85fa-e5e31c6db4c7 menghasilkan HTTP 204
+GET /pengajuan/84dca075-12f5-4caa-85fa-e5e31c6db4c7 (tanpa kode akses) menghasilkan HTTP 404
+{"pesan": "ID pengajuan tidak ditemukan."}
+Semua pemeriksaan HTTP lulus.
+# exit 0

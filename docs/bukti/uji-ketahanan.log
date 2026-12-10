@@ -1,0 +1,23 @@
+# Uji persistence dan failure/recovery, 2026-12-10 18:37 WIB
+POST /peminjaman menghasilkan HTTP 201
+{"id": "b9375275-5f0e-4b4c-8539-4f368eebc228", "kodeKomponen": "CRSP-UNO-01", "namaPeminjam": "Uji Ketahanan", "emailPeminjam": "ketahanan@example.com", "waktuPinjam": "2026-12-10T11:37:40.658142Z", "batasKembali": "2026-12-10T17:37:39.337733Z", "waktuKembali": null, "pengingatTerkirimPada": null, "status": "Aktif", "statusPengingat": "Segera jatuh tempo"}
+[11:37:40] Transaksi dibuat: PINJAM#b9375275-5f0e-4b4c-8539-4f368eebc228
+[11:37:40] SKENARIO 1: persistence setelah restart Lambda
+[11:37:53] setelah restart: GET /katalog menghasilkan HTTP 200
+GET /peminjaman?kodeKomponen=CRSP-UNO-01 menghasilkan HTTP 200
+[{"id": "b9375275-5f0e-4b4c-8539-4f368eebc228", "kodeKomponen": "CRSP-UNO-01", "namaPeminjam": "Uji Ketahanan", "emailPeminjam": "ketahanan@example.com", "waktuPinjam": "2026-12-10T11:37:40.658142Z", "batasKembali": "2026-12-10T17:37:39.337733Z", "waktuKembali": null, "pengingatTerkirimPada": null, "status": "Aktif", "statusPengingat": "Segera jatuh tempo"}]
+[11:37:54] LULUS: data tetap ada setelah Lambda restart.
+[11:37:54] SKENARIO 2: kegagalan layanan lalu pemulihan
+[11:37:57] Reserved concurrency diset 0, layanan sengaja dimatikan.
+[11:37:58] saat gagal: GET /katalog menghasilkan HTTP 429
+[11:37:58] Kegagalan terdeteksi: request ditolak HTTP 429.
+[11:38:01] Reserved concurrency dikembalikan ke 10.
+[11:38:02] setelah pemulihan: GET /katalog menghasilkan HTTP 200
+GET /peminjaman?kodeKomponen=CRSP-UNO-01 menghasilkan HTTP 200
+[{"id": "b9375275-5f0e-4b4c-8539-4f368eebc228", "kodeKomponen": "CRSP-UNO-01", "namaPeminjam": "Uji Ketahanan", "emailPeminjam": "ketahanan@example.com", "waktuPinjam": "2026-12-10T11:37:40.658142Z", "batasKembali": "2026-12-10T17:37:39.337733Z", "waktuKembali": null, "pengingatTerkirimPada": null, "status": "Aktif", "statusPengingat": "Segera jatuh tempo"}]
+[11:38:04] LULUS: layanan pulih dan data tidak hilang.
+PATCH /peminjaman/b9375275-5f0e-4b4c-8539-4f368eebc228 menghasilkan HTTP 200
+{"id": "b9375275-5f0e-4b4c-8539-4f368eebc228", "kodeKomponen": "CRSP-UNO-01", "namaPeminjam": "Uji Ketahanan", "emailPeminjam": "ketahanan@example.com", "waktuPinjam": "2026-12-10T11:37:40.658142Z", "batasKembali": "2026-12-10T17:37:39.337733Z", "waktuKembali": "2026-12-10T11:38:05.411146Z", "pengingatTerkirimPada": null, "status": "Dikembalikan", "statusPengingat": "Tidak dijadwalkan"}
+DELETE /peminjaman/b9375275-5f0e-4b4c-8539-4f368eebc228 menghasilkan HTTP 204
+[11:38:07] Data uji dibersihkan. Semua skenario ketahanan lulus.
+# exit 0
