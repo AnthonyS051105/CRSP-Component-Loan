@@ -61,7 +61,7 @@ Screenshot tambahan: [katalog dan hero](bukti/web-01-katalog.png), [form di pons
 | Bukti | Berkas |
 | --- | --- |
 | Konfigurasi tabel (`pk` String, On-demand) dan isi tabel hasil scan konsisten | [sumber-daya-aws.log](bukti/sumber-daya-aws.log) |
-| Item `PINJAM#`, `AKTIF#`, dan `AJUKAN#` di console DynamoDB (Explore items) | screenshot console saat demo |
+| Item `PINJAM#`, `AKTIF#`, dan `AJUKAN#` di console DynamoDB (Explore items) | [seluruh item](bukti/aws-01b-dynamodb-item.png), [console](bukti/aws-01-dynamodb.png) |
 
 ## 3. Persistence setelah restart
 
@@ -106,7 +106,21 @@ Uji jalur pengingat: transaksi CRSP-UNO-01 dengan tenggat 20 jam ke depan dibuat
 | EventBridge TriggeredRules / Invocations / FailedInvocations | 1 / 1 / 0 |
 | SNS NumberOfMessagesPublished / NotificationsFailed | 1 / 0 |
 
-Sumber: [pengingat-dan-monitoring.log](bukti/pengingat-dan-monitoring.log). Setelah langganan email dikonfirmasi, uji diulang pada 12:07 UTC dengan transaksi CRSP-HCSR04-01 dan ringkasan diterbitkan ke langganan yang aktif. Tabel metrik di atas diambil sebelum uji ulang ini. Screenshot email di kotak masuk pengurus diambil saat demo.
+Sumber: [pengingat-dan-monitoring.log](bukti/pengingat-dan-monitoring.log). Setelah langganan email dikonfirmasi, uji diulang pada 12:07 UTC dengan transaksi CRSP-HCSR04-01 dan ringkasan diterbitkan ke langganan yang aktif. Tabel metrik di atas diambil sebelum uji ulang ini. Email ringkasan diterima di kotak masuk pengurus pukul 19.07 WIB ([screenshot](bukti/aws-07-email.png)).
+
+### Screenshot AWS Console dan panel pengurus
+
+Nomor akun, ARN, dan alamat email pribadi ditutupi.
+
+| Bukti | Berkas |
+| --- | --- |
+| DynamoDB: item `PINJAM#`, `AKTIF#`, `AJUKAN#` | [aws-01](bukti/aws-01-dynamodb.png), [aws-01b](bukti/aws-01b-dynamodb-item.png) |
+| Lambda Function URL, auth type `NONE` | [aws-03](bukti/aws-03-function-url.png) |
+| CloudWatch: Invocations, Errors, Throttles | [aws-04](bukti/aws-04-cloudwatch.png) |
+| EventBridge rule: jadwal dan target | [aws-05a](bukti/aws-05a-eventbridge-jadwal.png), [aws-05b](bukti/aws-05b-eventbridge-target.png) |
+| SNS topic dengan langganan Confirmed | [aws-06](bukti/aws-06-sns.png) |
+| Email pengingat | [aws-07](bukti/aws-07-email.png) |
+| Panel pengurus: pengajuan dan peminjaman | [web-09](bukti/web-09-panel-pengajuan.png), [web-10](bukti/web-10-panel-peminjaman.png) |
 
 ## 7. Tes otomatis lokal
 
