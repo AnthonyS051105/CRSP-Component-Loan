@@ -12,7 +12,7 @@ Rekam layar dengan dua jendela: browser (website dan AWS Console, Region `us-eas
 | 2:30 | Terminal | Jalankan `python scripts/uji_ketahanan.py`. Tunjukkan data bertahan setelah restart Lambda, lalu layanan dimatikan (429) dan pulih (200) tanpa kehilangan data. |
 | 3:30 | AWS Console, Lambda, IAM, CloudWatch | Dua fungsi, role `LabRole`, Function URL beserta resource policy, reserved concurrency 10. Log dan metrik Lambda dari pengujian tadi. |
 | 4:00 | AWS Console, EventBridge dan SNS | Rule `crsp-reminder-track-c` memanggil Lambda pengingat, SNS mengirim satu ringkasan ke email pengurus. Tunjukkan metrik `TriggeredRules` dan `NumberOfMessagesPublished`, lalu email ringkasannya. |
-| 4:30 | README, bagian layanan yang ditolak | Trade-off: API Gateway, EventBridge Scheduler, dan SES ditolak Learner Lab (`AccessDeniedException`), diganti Function URL, EventBridge rule, dan SNS. Konsekuensinya: tanpa stage dan authorizer bawaan, pengingat hanya ke pengurus. Rancangan ideal ada di `docs/Arsitektur_Ideal_Track_C.png`. |
+| 4:30 | README, bagian layanan yang ditolak | Trade-off: API Gateway, EventBridge Scheduler, dan SES ditolak Sandbox (`AccessDeniedException`), diganti Function URL, EventBridge rule, dan SNS. Konsekuensinya: tanpa stage dan authorizer bawaan, pengingat hanya ke pengurus. Rancangan ideal ada di `docs/Arsitektur_Ideal_Track_C.png`. |
 | 5:00 | Terminal | `scripts/pulihkan_aws.sh bersihkan` menghapus resource berbayar. |
 
 Menyiapkan email pengingat sebelum merekam (sekitar 6 menit):

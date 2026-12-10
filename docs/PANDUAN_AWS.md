@@ -1,12 +1,12 @@
-# Panduan deployment AWS Academy Learner Lab untuk Website CRSP
+# Panduan deployment AWS Academy Cloud Foundations Sandbox untuk Website CRSP
 
-Dokumen ini adalah deployment plan yang sudah dijalankan dan diuji di AWS Academy Learner Lab, Region `us-east-1` (deployment terakhir 10 Desember 2026). Alur request memakai Lambda Function URL, Lambda, dan DynamoDB. Alur pengingat memakai EventBridge rule, Lambda, dan SNS. CloudWatch dipakai untuk log dan metrik, sedangkan CloudFormation dipakai satu kali untuk membuat tabel.
+Dokumen ini adalah deployment plan yang sudah dijalankan dan diuji di AWS Academy Cloud Foundations Sandbox, Region `us-east-1` (deployment terakhir 10 Desember 2026). Alur request memakai Lambda Function URL, Lambda, dan DynamoDB. Alur pengingat memakai EventBridge rule, Lambda, dan SNS. CloudWatch dipakai untuk log dan metrik, sedangkan CloudFormation dipakai satu kali untuk membuat tabel.
 
-Rancangan awal memakai API Gateway, EventBridge Scheduler, dan Amazon SES. Ketiganya ditolak oleh Learner Lab dengan `AccessDeniedException`, baik saat dibuat langsung maupun lewat CloudFormation dengan `LabRole`. Karena itu diganti dengan layanan yang diizinkan, seperti dijelaskan di bagian "Penyesuaian terhadap pembatasan Learner Lab".
+Rancangan awal memakai API Gateway, EventBridge Scheduler, dan Amazon SES. Ketiganya ditolak oleh Sandbox dengan `AccessDeniedException`, baik saat dibuat langsung maupun lewat CloudFormation dengan `LabRole`. Karena itu diganti dengan layanan yang diizinkan, seperti dijelaskan di bagian "Penyesuaian terhadap pembatasan Sandbox".
 
 ## 1. Persiapan
 
-1. Buka Learner Lab dari kelas, pilih **Start Lab**, lalu tunggu sampai statusnya hijau.
+1. Buka Sandbox dari kelas, pilih **Start Lab**, lalu tunggu sampai statusnya hijau.
 2. Pilih **AWS Details**, lalu salin blok kredensial AWS CLI. Kredensial ini sementara dan hanya berlaku selama sesi lab. Jangan simpan di repository.
 3. Pasang AWS CLI v2 dan Python 3.12. Semua perintah di dokumen ini memakai Bash.
 4. Clone repository dan masuk ke foldernya.
@@ -18,7 +18,7 @@ cd CRSP-Component-Loan
 
 ## 2. Deployment cepat dengan satu skrip
 
-Kredensial lab berganti setiap sesi dan resource bisa hilang saat lab di-reset, jadi seluruh langkah di bagian 3 sudah dibuat menjadi skrip yang aman dijalankan berulang.
+Sandbox menghapus semua resource ketika sesi berakhir, jadi seluruh langkah di bagian 3 sudah dibuat menjadi skrip yang aman dijalankan berulang.
 
 ```bash
 scripts/pulihkan_aws.sh kredensial   # tempel kredensial AWS CLI, lalu tekan Ctrl-D
@@ -33,7 +33,7 @@ Skrip membaca atau membuat dua berkas di `~/.config/crsp/` dengan izin 600, di l
 
 ### 3.1 Tabel DynamoDB lewat CloudFormation
 
-Role login lab (`voclabs`) tidak boleh menjalankan `dynamodb:CreateTable`. Tabel dibuat lewat CloudFormation dengan service role `LabRole`, yang memiliki izin DynamoDB.
+Role login Sandbox (`voclabs`) tidak boleh menjalankan `dynamodb:CreateTable`. Tabel dibuat lewat CloudFormation dengan service role `LabRole`, yang memiliki izin DynamoDB.
 
 ```bash
 aws cloudformation create-stack --region us-east-1 --stack-name crsp-track-c-ddb \
@@ -95,9 +95,9 @@ python scripts/uji_ketahanan.py --url "$URL" 2>&1 | tee docs/bukti/uji-ketahanan
 
 Hasil uji 10 Desember 2026 tersimpan di `docs/bukti/` dan dirangkum di [BUKTI_PENGUJIAN.md](BUKTI_PENGUJIAN.md).
 
-## 5. Penyesuaian terhadap pembatasan Learner Lab
+## 5. Penyesuaian terhadap pembatasan Sandbox
 
-| Layanan rancangan awal | Hasil di Learner Lab | Pengganti |
+| Layanan rancangan awal | Hasil di Sandbox | Pengganti |
 | --- | --- | --- |
 | API Gateway HTTP API | `apigateway:POST` ditolak, juga lewat REST API, quick-create, Region us-west-2, dan CloudFormation dengan `LabRole` | Lambda Function URL dengan reserved concurrency |
 | EventBridge Scheduler | `scheduler:CreateSchedule` ditolak | EventBridge scheduled rule |

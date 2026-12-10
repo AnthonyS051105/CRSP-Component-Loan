@@ -1,6 +1,6 @@
 # Bukti pengujian
 
-Pengujian deployment final dijalankan pada **10 Desember 2026** di AWS Academy Learner Lab, Region `us-east-1`, terhadap Lambda Function URL yang aktif saat itu. Semua log mentah dan screenshot ada di folder [`bukti/`](bukti/). Log tidak memuat kode akses, kredensial AWS, atau nomor akun. Function URL di log tidak aktif lagi setelah resource dibersihkan.
+Pengujian deployment final dijalankan pada **10 Desember 2026** di AWS Academy Cloud Foundations Sandbox, Region `us-east-1`, terhadap Lambda Function URL yang aktif saat itu. Semua log mentah dan screenshot ada di folder [`bukti/`](bukti/). Log tidak memuat kode akses, kredensial AWS, atau nomor akun. Function URL di log tidak aktif lagi setelah resource dibersihkan.
 
 | Berkas | Isi |
 | --- | --- |
@@ -78,19 +78,19 @@ Hasil (11:37:40 sampai 11:37:54 UTC): `LULUS: data tetap ada setelah Lambda rest
 | Pemulihan | Reserved concurrency kembali 10, `GET /katalog` kembali 200 | 200 pada 11:38:02 UTC, 4 detik setelah dipulihkan |
 | Data utuh | Transaksi yang dibuat sebelum kegagalan masih terbaca | Terbaca, lalu dibersihkan |
 
-Pemulihan lebih berat, misalnya resource hilang setelah lab di-reset: jalankan `scripts/pulihkan_aws.sh simpan` sebelum sesi habis, lalu `scripts/pulihkan_aws.sh` pada sesi baru. Skrip membuat ulang resource dan memulihkan isi tabel dari cadangan hanya bila tabel masih kosong.
+Pemulihan lebih berat, yaitu seluruh resource hilang saat sesi Sandbox berakhir: jalankan `scripts/pulihkan_aws.sh simpan` sebelum sesi habis, lalu `scripts/pulihkan_aws.sh` pada sesi baru. Skrip membuat ulang resource dan memulihkan isi tabel dari cadangan hanya bila tabel masih kosong.
 
 ## 5. Keamanan
 
 | Kontrol | Penerapan | Bukti |
 | --- | --- | --- |
-| Tidak ada secret di Git | Kode akses dibuat otomatis dan disimpan di `~/.config/crsp/` (izin 600), diteruskan ke Lambda lewat environment variable. Kredensial lab hanya di `~/.aws/credentials`. `.env*` dan `/bukti/` lokal masuk `.gitignore` | `git grep -n -i -E "ASIA[A-Z0-9]{16}\|AKIA[A-Z0-9]{16}\|aws_secret_access_key *=\|aws_session_token *="` kosong; `sumber-daya-aws.log` tidak mencetak environment variable |
+| Tidak ada secret di Git | Kode akses dibuat otomatis dan disimpan di `~/.config/crsp/` (izin 600), diteruskan ke Lambda lewat environment variable. Kredensial Sandbox hanya di `~/.aws/credentials`. `.env*` dan `/bukti/` lokal masuk `.gitignore` | `git grep -n -i -E "ASIA[A-Z0-9]{16}\|AKIA[A-Z0-9]{16}\|aws_secret_access_key *=\|aws_session_token *="` kosong; `sumber-daya-aws.log` tidak mencetak environment variable |
 | Autentikasi route transaksi | Route peminjaman dan pengelolaan pengajuan menolak request tanpa kode akses (401). Katalog dan status pengajuan publik tidak memuat NIM, email, atau data peminjam lain | 401 dan respons status tanpa NIM di `uji-http.log`; tes `test_student_submits_without_access_code_and_staff_approves` |
 | Validasi input | Tenggat harus di masa depan dan berzona waktu, kode unit divalidasi terhadap katalog, NIM, email, dan lama pinjam 1 sampai 14 hari (422) | 422 di `uji-http.log` |
 | Konsistensi data | Pinjaman ganda dan pengajuan ganda ditolak (409) lewat transaksi bersyarat DynamoDB, termasuk pada request bersamaan | 409 di `uji-http.log`; tes `test_parallel_create_allows_one_active_loan` |
 | Header keamanan | Content-Security-Policy dengan hash SHA-256 untuk satu script dan satu style inline, tanpa sumber eksternal; font disematkan | tes `HalamanTest` |
 | Pembatasan beban | Reserved concurrency 10 | `sumber-daya-aws.log`, uji 429 di bagian 4 |
-| IAM | Learner Lab hanya mengizinkan `LabRole`, yang dipakai kedua Lambda. Kebijakan hak akses minimum untuk akun biasa ada di folder `infra/` | kolom `Role` di `sumber-daya-aws.log`; `infra/lambda-*.json` |
+| IAM | Sandbox hanya mengizinkan `LabRole`, yang dipakai kedua Lambda. Kebijakan hak akses minimum untuk akun biasa ada di folder `infra/` | kolom `Role` di `sumber-daya-aws.log`; `infra/lambda-*.json` |
 | Resource policy Function URL | Dua statement publik, hanya `InvokeFunctionUrl` dan `InvokeFunction` via Function URL | `sumber-daya-aws.log` |
 
 Batasan yang diakui: `LabRole` lebih luas dari yang dibutuhkan aplikasi, Function URL tidak punya WAF atau authorizer bawaan sehingga perlindungan bertumpu pada kode akses dan reserved concurrency, dan route publik pengajuan bisa diisi spam (dibatasi validasi, pencegahan duplikat, dan concurrency).

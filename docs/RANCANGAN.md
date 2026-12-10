@@ -14,7 +14,7 @@ Katalog CRSP menampilkan nama komponen, kategori, kode unit, asal dan tahun Caps
 
 ## Rancangan ideal dan penyesuaian
 
-Rancangan awal memakai API Gateway HTTP API, EventBridge Scheduler, dan Amazon SES. Ketiganya ditolak oleh AWS Academy Learner Lab (`AccessDeniedException`, diperiksa ulang pada 10 Desember 2026), sehingga diganti dengan layanan yang diizinkan.
+Rancangan awal memakai API Gateway HTTP API, EventBridge Scheduler, dan Amazon SES. Ketiganya ditolak oleh AWS Academy Cloud Foundations Sandbox (`AccessDeniedException`, diperiksa ulang pada 10 Desember 2026), sehingga diganti dengan layanan yang diizinkan.
 
 | Rancangan ideal | Pengganti | Alasan |
 | --- | --- | --- |

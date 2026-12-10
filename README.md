@@ -2,15 +2,15 @@
 
 Proyek individu Komputasi Awan (final Week 14), Track C Serverless. CRSP (Capstone Resource Sharing Program) membantu mahasiswa DTETI memanfaatkan kembali modul, sensor, dan perangkat keras yang masih layak dari Capstone Project sebelumnya. Setiap transaksi mengacu pada satu unit fisik.
 
-Rancangan awal memakai Amazon API Gateway HTTP API, AWS Lambda, dan Amazon DynamoDB. Pada akun AWS Academy Learner Lab, pembuatan API Gateway ditolak, sehingga deployment memakai **Lambda Function URL** sebagai pintu masuk HTTP. Kode Lambda dan kontrak API tidak berubah.
+Rancangan awal memakai Amazon API Gateway HTTP API, AWS Lambda, dan Amazon DynamoDB. Pada akun AWS Academy Cloud Foundations Sandbox, pembuatan API Gateway ditolak, sehingga deployment memakai **Lambda Function URL** sebagai pintu masuk HTTP. Kode Lambda dan kontrak API tidak berubah.
 
 ![Arsitektur deployment final](docs/Arsitektur_Track_C.png)
 
-Diagram menunjukkan deployment yang berjalan di AWS Academy Learner Lab. Panah 1 sampai 4 mengikuti request lewat Function URL, operasi DynamoDB dengan izin `LabRole`, dan respons. Panah 5 sampai 8 menunjukkan EventBridge rule memicu Lambda Pengingat, akses tabel yang sama, publish ke SNS, dan email ringkasan ke pengurus. Rancangan ideal dengan API Gateway, EventBridge Scheduler, dan SES tersedia di [docs/Arsitektur_Ideal_Track_C.png](docs/Arsitektur_Ideal_Track_C.png). Ikon berasal dari [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
+Diagram menunjukkan deployment yang berjalan di AWS Academy Cloud Foundations Sandbox. Panah 1 sampai 4 mengikuti request lewat Function URL, operasi DynamoDB dengan izin `LabRole`, dan respons. Panah 5 sampai 8 menunjukkan EventBridge rule memicu Lambda Pengingat, akses tabel yang sama, publish ke SNS, dan email ringkasan ke pengurus. Rancangan ideal dengan API Gateway, EventBridge Scheduler, dan SES tersedia di [docs/Arsitektur_Ideal_Track_C.png](docs/Arsitektur_Ideal_Track_C.png). Ikon berasal dari [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/).
 
 ## Deployment final
 
-Pertama di-deploy pada 26 November 2026 (Week 12), lalu di-deploy ulang dan diuji menyeluruh pada 10 Desember 2026 (Week 14) di AWS Academy Learner Lab, Region `us-east-1`. Bukti mentah ada di [docs/bukti/](docs/bukti/) dan dirangkum di [Bukti pengujian](docs/BUKTI_PENGUJIAN.md).
+Pertama di-deploy pada 26 November 2026 (Week 12), lalu di-deploy ulang dan diuji menyeluruh pada 10 Desember 2026 (Week 14) di AWS Academy Cloud Foundations Sandbox, Region `us-east-1`. Bukti mentah ada di [docs/bukti/](docs/bukti/) dan dirangkum di [Bukti pengujian](docs/BUKTI_PENGUJIAN.md).
 
 Alur request: **Browser → Lambda Function URL → Lambda `lab-loan-api-track-c` → DynamoDB `lab-loan-track-c`**.
 
@@ -38,7 +38,7 @@ Batas layanan pengganti yang perlu diketahui:
 
 Catatan penting dari deployment:
 
-- Role login lab (`voclabs`) tidak boleh menjalankan `dynamodb:CreateTable`. Buat tabel lewat CloudFormation dengan service role `LabRole`, yang memiliki izin DynamoDB.
+- Role login Sandbox (`voclabs`) tidak boleh menjalankan `dynamodb:CreateTable`. Buat tabel lewat CloudFormation dengan service role `LabRole`, yang memiliki izin DynamoDB.
 - Function URL publik memerlukan **dua** statement pada resource-based policy Lambda. Tanpa statement kedua, setiap request mendapat HTTP 403.
 
 ~~~bash
@@ -55,7 +55,7 @@ aws lambda add-permission --function-name lab-loan-api-track-c \
 
 ### Memulihkan deployment setelah Start Lab
 
-Kredensial lab hanya berlaku selama sesi, dan resource bisa hilang saat lab di-reset, sehingga URL berubah setiap kali deployment diulang. `scripts/pulihkan_aws.sh` membuat ulang semua resource di atas dan aman dijalankan berulang.
+Sandbox menghapus seluruh resource saat sesi berakhir, sehingga URL berubah setiap kali deployment diulang. `scripts/pulihkan_aws.sh` membuat ulang semua resource di atas dan aman dijalankan berulang.
 
 ~~~bash
 scripts/pulihkan_aws.sh kredensial   # tempel blok AWS CLI dari AWS Details, lalu Ctrl-D
